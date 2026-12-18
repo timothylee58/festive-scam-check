@@ -1,0 +1,28 @@
+export type Verdict = "scam" | "suspicious" | "likely_safe";
+
+export interface RedFlag {
+  flag: string;
+  evidence: string;
+}
+
+export interface ScamAnalysis {
+  verdict: Verdict;
+  confidence: number;
+  summary: string;
+  redFlags: RedFlag[];
+  advice: string;
+  detectedLanguage: string;
+}
+
+export interface CheckResponse {
+  analysis: ScamAnalysis;
+  meta: {
+    model: string;
+    latencyMs: number;
+    provider: "Nebius Token Factory";
+  };
+}
+
+export interface CheckError {
+  error: string;
+}

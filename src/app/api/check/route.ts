@@ -1,0 +1,46 @@
+import { analyseScreenshot, NEBIUS_MODEL } from "@/lib/nebius";
+import type { CheckError, CheckResponse } from "@/lib/types";
+
+const MAX_BYTES = 4 * 1024 * 1024;
+const ALLOWED = ["image/png", "image/jpeg", "image/webp"];
+
+export async function POST(request: Request) {
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return Response.json({ error: "Send the screenshot as multipart form data." } satisfies CheckError, { status: 400 });
+  }
+
+  const file = form.get("image");
+  if (!(file instanceof File)) {
+    return Response.json({ error: "No screenshot attached." } satisfies CheckError, { status: 400 });
+  }
+  if (!ALLOWED.includes(file.type)) {
+    return Response.json({ error: "Use a PNG, JPEG or WebP image." } satisfies CheckError, { status: 415 });
+  }
+  if (file.size > MAX_BYTES) {
+    return Response.json({ error: "Image is over 4 MB." } satisfies CheckError, { status: 413 });
+  }
+
+  // The image is only forwarded to the model and never stored.
+  const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
+  const dataUrl = `data:${file.type};base64,${base64}`;
+
+  const started = performance.now();
+  try {
+    const analysis = await analyseScreenshot(dataUrl);
+    const latencyMs = Math.round(performance.now() - started);
+    const body: CheckResponse = {
+      analysis,
+      meta: { model: NEBIUS_MODEL, latencyMs, provider: "Nebius Token Factory" },
+    };
+    return Response.json(body);
+  } catch (err) {
+    console.error("[check] analysis failed:", err);
+    return Response.json(
+      { error: "The scam check failed. Please try again in a moment." } satisfies CheckError,
+      { status: 502 },
+    );
+  }
+}

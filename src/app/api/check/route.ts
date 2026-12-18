@@ -1,3 +1,5 @@
+import { findCountry } from "@/lib/countries";
+import { isLang, LANGS } from "@/lib/i18n";
 import { analyseScreenshot, NEBIUS_MODEL } from "@/lib/nebius";
 import type { CheckError, CheckResponse } from "@/lib/types";
 
@@ -23,17 +25,23 @@ export async function POST(request: Request) {
     return Response.json({ error: "Image is over 4 MB." } satisfies CheckError, { status: 413 });
   }
 
+  const country = findCountry(String(form.get("country") ?? ""));
+  const langField = form.get("lang");
+  const lang = isLang(langField) ? langField : "en";
+  const answerLanguage = LANGS.find((l) => l.code === lang)!.modelName;
+
   // The image is only forwarded to the model and never stored.
   const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
   const dataUrl = `data:${file.type};base64,${base64}`;
 
   const started = performance.now();
   try {
-    const analysis = await analyseScreenshot(dataUrl);
+    const analysis = await analyseScreenshot(dataUrl, { country, answerLanguage });
     const latencyMs = Math.round(performance.now() - started);
     const body: CheckResponse = {
       analysis,
-      meta: { model: NEBIUS_MODEL, latencyMs, provider: "Nebius Token Factory" },
+      report: country.report,
+      meta: { model: NEBIUS_MODEL, country: country.code, latencyMs, provider: "Nebius Token Factory" },
     };
     return Response.json(body);
   } catch (err) {

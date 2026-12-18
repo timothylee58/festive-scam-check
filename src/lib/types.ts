@@ -16,8 +16,10 @@ export interface ScamAnalysis {
 
 export interface CheckResponse {
   analysis: ScamAnalysis;
+  report: string;
   meta: {
     model: string;
+    country: string;
     latencyMs: number;
     provider: "Nebius Token Factory";
   };

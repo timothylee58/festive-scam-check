@@ -1,14 +1,21 @@
+import type { Country } from "./countries";
 import type { RedFlag, ScamAnalysis, Verdict } from "./types";
 
 const BASE_URL = process.env.NEBIUS_BASE_URL ?? "https://api.tokenfactory.nebius.com/v1";
 export const NEBIUS_MODEL = process.env.NEBIUS_MODEL ?? "Qwen/Qwen2.5-VL-72B-Instruct";
 
-const SYSTEM_PROMPT = `You are a fraud analyst who checks screenshots of messages (SMS, WhatsApp, email, parcel notices) for scams.
+const BASE_PROMPT = `You are a fraud analyst who checks screenshots of messages (SMS, WhatsApp, email, parcel notices) for scams.
 Christmas parcel-delivery and gift-card scams are common right now. Look for: fake courier names or look-alike domains, shortened or odd links, small "redelivery" or "customs" fees, urgency or threats, requests for card details, OTPs, gift cards or bank logins, mismatched sender numbers, spelling and grammar errors, and prizes that are too good to be true.
-The message may be in any language (e.g. English, Malay, Chinese, Indonesian, Tamil). Judge it in its own language but write your answer in English.
+The message may be in any language (e.g. English, Malay, Chinese, Indonesian, Tamil). Judge it in its own language.
 Reply with ONLY a JSON object, no markdown, in this exact shape:
 {"verdict":"scam"|"suspicious"|"likely_safe","confidence":0-100,"summary":"one sentence","red_flags":[{"flag":"short name","evidence":"exact text or detail from the image"}],"advice":"one or two sentences of what the reader should do","detected_language":"language of the message"}
 If the image is not a message at all, use verdict "likely_safe", confidence 0, and say so in the summary.`;
+
+function buildPrompt(country: Country, answerLanguage: string): string {
+  return `${BASE_PROMPT}
+The reader is in ${country.name}. Scams common there: ${country.patterns}
+Write "summary", "flag", and "advice" in ${answerLanguage}. Keep "evidence" as the exact original text from the image. Keep JSON keys and verdict values in English.`;
+}
 
 const VERDICTS: Verdict[] = ["scam", "suspicious", "likely_safe"];
 
@@ -42,7 +49,10 @@ function normalise(raw: unknown): ScamAnalysis {
   };
 }
 
-export async function analyseScreenshot(dataUrl: string): Promise<ScamAnalysis> {
+export async function analyseScreenshot(
+  dataUrl: string,
+  opts: { country: Country; answerLanguage: string },
+): Promise<ScamAnalysis> {
   const apiKey = process.env.NEBIUS_API_KEY;
   if (!apiKey) throw new Error("NEBIUS_API_KEY is not set on the server");
 
@@ -54,7 +64,7 @@ export async function analyseScreenshot(dataUrl: string): Promise<ScamAnalysis> 
       temperature: 0.1,
       max_tokens: 700,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: buildPrompt(opts.country, opts.answerLanguage) },
         {
           role: "user",
           content: [

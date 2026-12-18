@@ -29,10 +29,16 @@ Open http://localhost:3000 and click **Try a fictional fake parcel SMS**.
 
 Next.js (App Router) · TypeScript · Tailwind CSS · Nebius Token Factory (`Qwen/Qwen2.5-VL-72B-Instruct` by default, override with `NEBIUS_MODEL`).
 
+## Features
+
+- Upload or drag in a screenshot, or try the built-in fictional sample
+- Country picker (MY, SG, ID, PH, UK, US) feeds local scam patterns to the model and shows the right place to report
+- Answers in English, Bahasa Melayu, 中文 or Bahasa Indonesia
+- Shareable warning card (PNG, uses the phone share sheet when available) and copyable warning text
+
 ## Roadmap
 
-- Shareable warning card image for family chats
-- Country-specific scam patterns (MY, SG, ID, PH, UK, US)
-- UI in Bahasa Melayu, 中文, Bahasa Indonesia
+- Translate the "report it" line into the chosen language
+- Public deploy + rate limiting
 
 The sample screenshot in `public/samples` is fictional: the courier, number and link are made up.

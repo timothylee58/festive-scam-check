@@ -1,51 +1,69 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { COUNTRIES, type CountryCode } from "@/lib/countries";
+import { LANGS, t, type Lang, type Strings } from "@/lib/i18n";
 import { shrinkImage } from "@/lib/image";
+import { renderShareCard, warningText } from "@/lib/shareCard";
 import type { CheckError, CheckResponse, Verdict } from "@/lib/types";
 
 type Status = "idle" | "checking" | "done" | "error";
 
-const VERDICT_STYLE: Record<Verdict, { label: string; tone: string; icon: string }> = {
-  scam: { label: "Likely a scam", tone: "bg-red-50 text-red-800 ring-red-200", icon: "⛔" },
-  suspicious: { label: "Suspicious", tone: "bg-amber-50 text-amber-900 ring-amber-200", icon: "⚠️" },
-  likely_safe: { label: "Looks safe", tone: "bg-emerald-50 text-emerald-800 ring-emerald-200", icon: "✅" },
+const VERDICT_STYLE: Record<Verdict, { tone: string; icon: string }> = {
+  scam: { tone: "bg-red-50 text-red-800 ring-red-200", icon: "⛔" },
+  suspicious: { tone: "bg-amber-50 text-amber-900 ring-amber-200", icon: "⚠️" },
+  likely_safe: { tone: "bg-emerald-50 text-emerald-800 ring-emerald-200", icon: "✅" },
 };
 
+const selectClass =
+  "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-200";
+
 export function ScamChecker() {
+  const [lang, setLang] = useState<Lang>("en");
+  const [country, setCountry] = useState<CountryCode>("MY");
   const [status, setStatus] = useState<Status>("idle");
   const [preview, setPreview] = useState<string | null>(null);
   const [result, setResult] = useState<CheckResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const s = t(lang);
 
-  const check = useCallback(async (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      setStatus("error");
-      setError("That file isn't an image. Upload a PNG or JPG screenshot.");
-      return;
-    }
-    setPreview((old) => {
-      if (old) URL.revokeObjectURL(old);
-      return URL.createObjectURL(file);
-    });
-    setStatus("checking");
-    setResult(null);
-    setError(null);
-    try {
-      const body = new FormData();
-      body.append("image", await shrinkImage(file));
-      const res = await fetch("/api/check", { method: "POST", body });
-      const data = (await res.json()) as CheckResponse | CheckError;
-      if (!res.ok || "error" in data) throw new Error("error" in data ? data.error : "Request failed");
-      setResult(data);
-      setStatus("done");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
-      setStatus("error");
-    }
-  }, []);
+  useEffect(() => {
+    document.documentElement.lang = lang === "zh" ? "zh-Hans" : lang;
+  }, [lang]);
+
+  const check = useCallback(
+    async (file: File) => {
+      if (!file.type.startsWith("image/")) {
+        setStatus("error");
+        setError(s.notImage);
+        return;
+      }
+      setPreview((old) => {
+        if (old) URL.revokeObjectURL(old);
+        return URL.createObjectURL(file);
+      });
+      setStatus("checking");
+      setResult(null);
+      setError(null);
+      try {
+        const body = new FormData();
+        body.append("image", await shrinkImage(file));
+        body.append("country", country);
+        body.append("lang", lang);
+        const res = await fetch("/api/check", { method: "POST", body });
+        const data = (await res.json()) as CheckResponse | CheckError;
+        if (!res.ok || "error" in data) throw new Error("error" in data ? data.error : "Request failed");
+        setResult(data);
+        setStatus("done");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Something went wrong.");
+        setStatus("error");
+      }
+    },
+    [country, lang, s.notImage],
+  );
 
   const trySample = useCallback(async () => {
     const res = await fetch("/samples/fake-parcel-sms.png");
@@ -60,105 +78,177 @@ export function ScamChecker() {
     if (file) void check(file);
   };
 
+  const busy = status === "checking";
+
   return (
-    <div className="grid gap-6 md:grid-cols-2">
-      <section aria-label="Upload a screenshot" className="flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-          disabled={status === "checking"}
-          className={`flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300 disabled:cursor-wait ${
-            dragging ? "border-red-500 bg-red-50" : "border-zinc-300 bg-white hover:border-red-400 hover:bg-red-50/40"
-          }`}
-        >
-          {preview ? (
-            // eslint-disable-next-line @next/next/no-img-element -- local blob preview, not optimisable
-            <img src={preview} alt="Your uploaded screenshot" className="max-h-80 rounded-lg object-contain shadow" />
-          ) : (
-            <>
-              <span aria-hidden className="text-4xl">📱</span>
-              <span className="text-base font-semibold text-zinc-900">Drop a screenshot here, or tap to choose</span>
-              <span className="text-sm text-zinc-500">Suspicious SMS, parcel notice or gift-card email. PNG or JPG.</span>
-            </>
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-3">
+        <p className="text-sm font-semibold uppercase tracking-widest text-red-700">{s.eyebrow}</p>
+        <h1 className="text-3xl font-bold tracking-tight text-balance text-zinc-900 sm:text-4xl">{s.title}</h1>
+        <p className="max-w-2xl text-pretty text-zinc-600">{s.intro}</p>
+      </header>
+
+      <div className="flex flex-wrap gap-4">
+        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600">
+          {s.country}
+          <select
+            value={country}
+            onChange={(e) => setCountry(e.target.value as CountryCode)}
+            disabled={busy}
+            className={selectClass}
+          >
+            {COUNTRIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.flag} {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600">
+          {s.language}
+          <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} disabled={busy} className={selectClass}>
+            {LANGS.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <section aria-label={s.drop} className="flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+            disabled={busy}
+            className={`flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300 disabled:cursor-wait ${
+              dragging ? "border-red-500 bg-red-50" : "border-zinc-300 bg-white hover:border-red-400 hover:bg-red-50/40"
+            }`}
+          >
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element -- local blob preview, not optimisable
+              <img src={preview} alt="" className="max-h-80 rounded-lg object-contain shadow" />
+            ) : (
+              <>
+                <span aria-hidden className="text-4xl">
+                  📱
+                </span>
+                <span className="text-base font-semibold text-zinc-900">{s.drop}</span>
+                <span className="text-sm text-zinc-500">{s.dropHint}</span>
+              </>
+            )}
+          </button>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void check(file);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={trySample}
+            disabled={busy}
+            className="self-start text-sm font-medium text-red-700 underline underline-offset-4 hover:text-red-900 disabled:opacity-50"
+          >
+            {s.sample}
+          </button>
+          <p className="text-xs text-zinc-500">{s.privacy}</p>
+        </section>
+
+        <section aria-live="polite" aria-busy={busy} className="flex flex-col">
+          {status === "idle" && (
+            <div className="flex h-full min-h-64 items-center justify-center rounded-2xl bg-zinc-100 p-6 text-center text-sm text-zinc-500">
+              {s.empty}
+            </div>
           )}
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void check(file);
-            e.target.value = "";
-          }}
-        />
-        <button
-          type="button"
-          onClick={trySample}
-          disabled={status === "checking"}
-          className="self-start text-sm font-medium text-red-700 underline underline-offset-4 hover:text-red-900 disabled:opacity-50"
-        >
-          No screenshot? Try a fictional fake parcel SMS
-        </button>
-        <p className="text-xs text-zinc-500">Your image is sent to the AI model for this check only and is not stored.</p>
-      </section>
-
-      <section aria-live="polite" aria-busy={status === "checking"} className="flex flex-col">
-        {status === "idle" && (
-          <div className="flex h-full min-h-64 items-center justify-center rounded-2xl bg-zinc-100 p-6 text-center text-sm text-zinc-500">
-            Your verdict and red flags will appear here.
-          </div>
-        )}
-
-        {status === "checking" && (
-          <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 rounded-2xl bg-zinc-100 p-6">
-            <span className="size-8 animate-spin rounded-full border-4 border-zinc-300 border-t-red-600" aria-hidden />
-            <span className="text-sm text-zinc-600">Reading the message and checking for scam patterns…</span>
-          </div>
-        )}
-
-        {status === "error" && (
-          <div role="alert" className="rounded-2xl bg-red-50 p-6 text-sm text-red-800 ring-1 ring-red-200">
-            {error}
-          </div>
-        )}
-
-        {status === "done" && result && <ResultCard data={result} />}
-      </section>
+          {status === "checking" && (
+            <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 rounded-2xl bg-zinc-100 p-6">
+              <span className="size-8 animate-spin rounded-full border-4 border-zinc-300 border-t-red-600" aria-hidden />
+              <span className="text-sm text-zinc-600">{s.checking}</span>
+            </div>
+          )}
+          {status === "error" && (
+            <div role="alert" className="rounded-2xl bg-red-50 p-6 text-sm text-red-800 ring-1 ring-red-200">
+              {error}
+            </div>
+          )}
+          {status === "done" && result && <ResultCard data={result} s={s} />}
+        </section>
+      </div>
     </div>
   );
 }
 
-function ResultCard({ data }: { data: CheckResponse }) {
-  const { analysis, meta } = data;
+function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
+  const { analysis, meta, report } = data;
   const style = VERDICT_STYLE[analysis.verdict];
+  const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
+
+  const shareCard = async () => {
+    setSharing(true);
+    try {
+      const siteUrl = window.location.origin;
+      const blob = await renderShareCard(data, s, siteUrl);
+      const file = new File([blob], "scam-warning.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text: warningText(data, s, siteUrl) });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = Object.assign(document.createElement("a"), { href: url, download: "scam-warning.png" });
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+    } catch (err) {
+      // The user closing the share sheet is not an error worth showing.
+      if (!(err instanceof DOMException && err.name === "AbortError")) console.error(err);
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const copyText = async () => {
+    await navigator.clipboard.writeText(warningText(data, s, window.location.origin));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
-    <article className="flex flex-col gap-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-zinc-200 animate-[fadein_.3s_ease-out]">
+    <article className="flex animate-[fadein_.3s_ease-out] flex-col gap-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-zinc-200">
       <header className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 ring-1 ${style.tone}`}>
         <span className="flex items-center gap-2 text-lg font-bold">
           <span aria-hidden>{style.icon}</span>
-          {style.label}
+          {s[analysis.verdict]}
         </span>
-        <span className="text-sm font-medium">{analysis.confidence}% confident</span>
+        <span className="text-sm font-medium">
+          {analysis.confidence}% {s.confident}
+        </span>
       </header>
 
       {analysis.summary && <p className="text-zinc-800">{analysis.summary}</p>}
 
       {analysis.redFlags.length > 0 && (
         <div>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">Red flags</h2>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">{s.redFlags}</h2>
           <ul className="flex flex-col gap-2">
             {analysis.redFlags.map((f, i) => (
               <li key={i} className="rounded-lg bg-zinc-50 p-3 text-sm">
                 <span className="font-semibold text-zinc-900">🚩 {f.flag}</span>
-                {f.evidence && <span className="mt-1 block text-zinc-600">&ldquo;{f.evidence}&rdquo;</span>}
+                {f.evidence && <span className="mt-1 block break-words text-zinc-600">&ldquo;{f.evidence}&rdquo;</span>}
               </li>
             ))}
           </ul>
@@ -167,10 +257,32 @@ function ResultCard({ data }: { data: CheckResponse }) {
 
       {analysis.advice && (
         <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
-          <span className="font-semibold">What to do: </span>
+          <span className="font-semibold">{s.whatToDo} </span>
           {analysis.advice}
         </p>
       )}
+      <p className="text-sm text-zinc-700">
+        <span className="font-semibold">{s.report} </span>
+        {report}
+      </p>
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={shareCard}
+          disabled={sharing}
+          className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300 disabled:opacity-60"
+        >
+          {s.shareCard}
+        </button>
+        <button
+          type="button"
+          onClick={copyText}
+          className="rounded-lg px-4 py-2 text-sm font-semibold text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-zinc-300"
+        >
+          {copied ? s.copied : s.copyText}
+        </button>
+      </div>
 
       <footer className="flex flex-wrap gap-x-4 gap-y-1 border-t border-zinc-100 pt-3 font-mono text-xs text-zinc-500">
         <span>Model: {meta.model}</span>

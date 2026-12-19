@@ -283,6 +283,11 @@ export function ScamChecker() {
                 <p className="text-lg">{error && s[error]}</p>
               </div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                {!lastFile && error === "networkError" && (
+                  <button type="button" onClick={trySample} className={primaryButton}>
+                    {s.tryAgain}
+                  </button>
+                )}
                 {lastFile && !["notImage", "badType", "tooLarge", "unreadable", "dailyLimit"].includes(error ?? "") && (
                   <button type="button" onClick={() => void check(lastFile)} className={primaryButton}>
                     {s.tryAgain}
@@ -375,11 +380,11 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
 
   return (
     <LabelCard>
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <Stamp tone={VERDICT_TONE[analysis.verdict]}>{s[analysis.verdict]}</Stamp>
         {!noMessage && (
-          <p className="shrink-0 text-end">
-            <span className="block text-3xl font-semibold tabular-nums sm:text-4xl">{analysis.confidence}%</span>
+          <p className="flex shrink-0 items-baseline gap-2">
+            <span className="text-3xl font-semibold tabular-nums sm:text-4xl">{analysis.confidence}%</span>
             <span className="text-sm text-ink-2">{s.confident}</span>
           </p>
         )}
@@ -421,7 +426,7 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
       {isWarning && (
         <>
           <p>
-            <span className="font-semibold">{s.alreadyPaid} </span>
+            <span className="font-semibold">{s.report} </span>
             {report}
           </p>
 

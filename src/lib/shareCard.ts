@@ -4,7 +4,7 @@ import type { CheckResponse, Verdict } from "./types";
 const W = 1080;
 const MAX_H = 1700;
 const MIN_H = 1080;
-const FOOTER = 190;
+const FOOTER = 230;
 const PAD = 80;
 // Colours and fonts come from the page's season, so the card always matches it.
 function readSeason() {
@@ -149,7 +149,7 @@ export async function renderShareCard(data: CheckResponse, s: Strings, siteUrl: 
     y += 20;
   }
 
-  y = block(ctx, `${s.alreadyPaid} ${report}`, y, { size: 30, font: body, weight: 500, color: season.accent, maxLines: 3 });
+  y = block(ctx, `${s.report} ${report}`, y, { size: 30, font: body, weight: 500, color: season.accent, maxLines: 3 });
 
   // Crop to the content so short verdicts don't leave a big empty gap above the footer.
   const height = Math.min(MAX_H, Math.max(MIN_H, y + 60 + FOOTER));
@@ -162,14 +162,15 @@ export async function renderShareCard(data: CheckResponse, s: Strings, siteUrl: 
   octx.textBaseline = "top";
   octx.fillStyle = season.accent;
   octx.fillRect(0, height - FOOTER, W, FOOTER);
-  block(octx, `${s.checkYours} → ${siteUrl.replace(/^https?:\/\//, "")}`, height - 158, {
-    size: 34,
-    font: body,
-    weight: 600,
-    color: season.surface,
-    maxLines: 1,
-  });
-  block(octx, s.disclaimer, height - 98, { size: 24, font: body, color: season.surface, maxLines: 2 });
+  block(octx, s.checkYours, height - 200, { size: 28, font: body, color: season.surface, maxLines: 1 });
+  // The address is how people find the checker, so shrink it to fit instead of wrapping or cutting it off.
+  const address = siteUrl.replace(/^https?:\/\//, "");
+  let size = 40;
+  octx.fillStyle = season.surface;
+  do octx.font = `700 ${size}px ${body}`;
+  while (octx.measureText(address).width > W - PAD * 2 && --size > 16);
+  octx.fillText(address, PAD, height - 158);
+  block(octx, s.disclaimer, height - 92, { size: 24, font: body, color: season.surface, maxLines: 2 });
 
   return new Promise((resolve, reject) =>
     out.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not render card"))), "image/png"),

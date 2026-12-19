@@ -28,5 +28,7 @@ export interface CheckResponse {
 export interface CheckError {
   error: string;
   // Lets the page show a translated message for errors it knows about.
-  code?: "rate_limited";
+  code?: ErrorCode;
 }
+
+export type ErrorCode = "rate_limited" | "too_large" | "bad_type" | "no_image" | "bad_request" | "check_failed";

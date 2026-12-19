@@ -113,6 +113,7 @@ export function ScamChecker() {
     setStatus("checking");
     try {
       const res = await fetch("/samples/fake-parcel-sms.png");
+      if (!res.ok) throw new Error(`Sample download failed: ${res.status}`);
       const blob = await res.blob();
       void check(new File([blob], "fake-parcel-sms.png", { type: "image/png" }));
     } catch {

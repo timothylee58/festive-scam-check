@@ -4,21 +4,36 @@ Based on the code and live checks as of 19 Dec 2026. "Tested" means it was run a
 
 **P0** fix before launch · **P1** likely to happen, poor experience · **P2** unlikely, handle if time permits
 
-## Possible features, in suggested order
+The tables further down describe the app **before** the fixes in the next section.
 
-| # | Feature | Edge cases it solves | Priority | Effort |
-|---|---|---|---|---|
-| 1 | "Not a message" result, separate from "Looks safe" | Blank or unrelated image shows a green safe card | P0 | Small |
-| 2 | Rate limit and daily spend cap on `/api/check` | Scripts or a viral post using up Nebius credit | P0 | Medium |
-| 3 | Different wording when safe: hide "Report it" and the "warning card" button | Safe messages still tell people to call 997 | P0 | Small |
-| 4 | Clear, translated error messages with a retry button | Broken file, timeout and offline all look the same, in English | P1 | Small |
-| 5 | Paste the message as text | No screenshot, unreadable image, screen reader users | P1 | Medium |
-| 6 | "I already paid or clicked" steps per country | Users who check too late | P1 | Small |
-| 7 | Re-check button when country or language changes | Old answer stays on screen in the old language | P1 | Small |
-| 8 | "Was this right?" feedback, without storing the image | False alarms and misses we can't currently see | P1 | Medium |
-| 9 | Known official sender and domain list per country | Look-alike couriers, real messages with links | P1 | Medium |
-| 10 | Several screenshots in one check | Long chats, scams spread over many messages | P2 | Medium |
-| 11 | QR code reading on parcel notices | Fake notices with only a QR code | P2 | Medium |
+## Fixed on 19 Dec 2026
+
+| Problem | Solution |
+|---|---|
+| Blank or unrelated image shown as "Looks safe" | New "No message found" result in grey, with no confidence score or share card |
+| Safe results told people to report and share a warning | Both hidden. The label is now "No obvious red flags", with "Still verify with the official courier or your bank." |
+| Nothing said the AI can be wrong | Disclaimer on every result, on the share card and in the copied text |
+| Text in a screenshot telling the AI to answer "safe" | Treated as a red flag, and the verdict is at least "suspicious" |
+| No limit on checks | About 5 a minute per visitor and 30 a minute overall, on Cloudflare. Over 5 MB is refused before it is read |
+| Phone's share sheet fails | Downloads the card instead |
+
+## Recommended solutions for the rest
+
+| Order | Problem | Recommended solution | Effort |
+|---|---|---|---|
+| 1 | The rate limit is approximate and counted per Cloudflare location, so it doesn't cap spending | Set a budget or prepaid limit in Nebius. If that isn't enough, count checks per day in a Durable Object and stop at a set number | Small, then medium |
+| 2 | Slow checks (20 seconds or more at busy times) look frozen | After 10 seconds show "Still checking, this can take up to a minute". Keep the image and offer "Try again" if it fails | Small |
+| 3 | Errors are in English and don't say what went wrong | Give each error a code, as the rate limit now has, and translate it on the page | Small |
+| 4 | Broken or empty files reach the model | Check the first bytes of the file for PNG, JPEG or WebP and reply "We can't read this image" | Small |
+| 5 | Changing language or country leaves the old answer on screen | Keep the last image and show "Check again in this language" | Small |
+| 6 | No screenshot, or the text is too small to read | Add a "Paste the message" box that uses the same rules without the image | Medium |
+| 7 | Tall scrolling screenshots shrink until unreadable | Limit the width to 1200 px and cut tall images into up to 3 parts | Medium |
+| 8 | Someone has already paid or clicked | Add "I already paid or clicked" with 3 steps per country: call the bank, call the hotline, change passwords | Small |
+| 9 | Private details in the screenshot | Add "Cover names, addresses and codes first" by the upload box, and tell the model to leave personal details out of the summary | Small |
+| 10 | We can't see false alarms | Add "Was this right?" that saves only the verdict, country and language | Medium |
+| 11 | A model is retired or down | Try a second Nebius vision model when the first one fails, after testing it on the same messages | Small |
+| 12 | Hotline numbers change | Check every number before launch and show the date they were last checked | Small |
+| 13 | Several visitors share one mobile network address and block each other | Raise the per-visitor limit if people report it, or add Cloudflare Turnstile | Small |
 
 ## Input edge cases
 

@@ -1,4 +1,4 @@
-export type Verdict = "scam" | "suspicious" | "likely_safe";
+export type Verdict = "scam" | "suspicious" | "likely_safe" | "no_message";
 
 export interface RedFlag {
   flag: string;
@@ -27,4 +27,6 @@ export interface CheckResponse {
 
 export interface CheckError {
   error: string;
+  // Lets the page show a translated message for errors it knows about.
+  code?: "rate_limited";
 }

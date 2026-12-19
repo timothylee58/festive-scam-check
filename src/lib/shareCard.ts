@@ -2,9 +2,9 @@ import type { Strings } from "./i18n";
 import type { CheckResponse } from "./types";
 
 const W = 1080;
-const MAX_H = 1600;
+const MAX_H = 1700;
 const MIN_H = 1080;
-const FOOTER = 130;
+const FOOTER = 190;
 const PAD = 80;
 const FONT = `system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif`;
 
@@ -12,6 +12,7 @@ const THEME = {
   scam: { bg: "#b91c1c", icon: "⛔" },
   suspicious: { bg: "#b45309", icon: "⚠️" },
   likely_safe: { bg: "#047857", icon: "✅" },
+  no_message: { bg: "#52525b", icon: "❔" },
 } as const;
 
 // Splits on spaces for Latin scripts and per character for CJK, which has no spaces.
@@ -98,11 +99,12 @@ export async function renderShareCard(data: CheckResponse, s: Strings, siteUrl: 
   octx.textBaseline = "top";
   octx.fillStyle = "#18181b";
   octx.fillRect(0, height - FOOTER, W, FOOTER);
-  block(octx, `Check yours free → ${siteUrl.replace(/^https?:\/\//, "")}`, height - 88, {
+  block(octx, `Check yours free → ${siteUrl.replace(/^https?:\/\//, "")}`, height - 158, {
     size: 34,
     weight: 600,
     color: "#fff",
   });
+  block(octx, s.disclaimer, height - 98, { size: 24, color: "#d4d4d8", maxLines: 2 });
 
   return new Promise((resolve, reject) =>
     out.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not render card"))), "image/png"),
@@ -112,7 +114,7 @@ export async function renderShareCard(data: CheckResponse, s: Strings, siteUrl: 
 export function warningText(data: CheckResponse, s: Strings, siteUrl: string): string {
   const { analysis, report } = data;
   const flags = analysis.redFlags.slice(0, 4).map((f) => `🚩 ${f.flag}`).join("\n");
-  return [`${THEME[analysis.verdict].icon} ${s[analysis.verdict]}`, analysis.summary, flags, `${s.report} ${report}`, siteUrl]
+  return [`${THEME[analysis.verdict].icon} ${s[analysis.verdict]}`, analysis.summary, flags, `${s.report} ${report}`, s.disclaimer, siteUrl]
     .filter(Boolean)
     .join("\n\n");
 }

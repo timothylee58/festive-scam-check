@@ -13,6 +13,7 @@ const VERDICT_STYLE: Record<Verdict, { tone: string; icon: string }> = {
   scam: { tone: "bg-red-50 text-red-800 ring-red-200", icon: "⛔" },
   suspicious: { tone: "bg-amber-50 text-amber-900 ring-amber-200", icon: "⚠️" },
   likely_safe: { tone: "bg-emerald-50 text-emerald-800 ring-emerald-200", icon: "✅" },
+  no_message: { tone: "bg-zinc-100 text-zinc-800 ring-zinc-300", icon: "❔" },
 };
 
 const selectClass =
@@ -54,6 +55,7 @@ export function ScamChecker() {
         body.append("lang", lang);
         const res = await fetch("/api/check", { method: "POST", body });
         const data = (await res.json()) as CheckResponse | CheckError;
+        if ("code" in data && data.code === "rate_limited") throw new Error(s.tooMany);
         if (!res.ok || "error" in data) throw new Error("error" in data ? data.error : "Request failed");
         setResult(data);
         setStatus("done");
@@ -62,7 +64,7 @@ export function ScamChecker() {
         setStatus("error");
       }
     },
-    [country, lang, s.notImage],
+    [country, lang, s.notImage, s.tooMany],
   );
 
   const trySample = useCallback(async () => {
@@ -196,6 +198,9 @@ export function ScamChecker() {
 function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
   const { analysis, meta, report } = data;
   const style = VERDICT_STYLE[analysis.verdict];
+  const noMessage = analysis.verdict === "no_message";
+  // Reporting and sharing a warning only make sense when something looks wrong.
+  const isWarning = analysis.verdict === "scam" || analysis.verdict === "suspicious";
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
 
@@ -206,16 +211,20 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
       const blob = await renderShareCard(data, s, siteUrl);
       const file = new File([blob], "scam-warning.png", { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: warningText(data, s, siteUrl) });
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = Object.assign(document.createElement("a"), { href: url, download: "scam-warning.png" });
-        a.click();
-        URL.revokeObjectURL(url);
+        try {
+          await navigator.share({ files: [file], text: warningText(data, s, siteUrl) });
+          return;
+        } catch (err) {
+          // The user closed the share sheet, so don't download anything either.
+          if (err instanceof DOMException && err.name === "AbortError") return;
+        }
       }
+      const url = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement("a"), { href: url, download: "scam-warning.png" });
+      a.click();
+      URL.revokeObjectURL(url);
     } catch (err) {
-      // The user closing the share sheet is not an error worth showing.
-      if (!(err instanceof DOMException && err.name === "AbortError")) console.error(err);
+      console.error(err);
     } finally {
       setSharing(false);
     }
@@ -234,12 +243,20 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
           <span aria-hidden>{style.icon}</span>
           {s[analysis.verdict]}
         </span>
-        <span className="text-sm font-medium">
-          {analysis.confidence}% {s.confident}
-        </span>
+        {!noMessage && (
+          <span className="text-sm font-medium">
+            {analysis.confidence}% {s.confident}
+          </span>
+        )}
       </header>
 
-      {analysis.summary && <p className="text-zinc-800">{analysis.summary}</p>}
+      {analysis.verdict === "likely_safe" && <p className="text-sm font-medium text-zinc-700">{s.stillVerify}</p>}
+
+      {noMessage ? (
+        <p className="text-zinc-800">{s.noMessageHelp}</p>
+      ) : (
+        analysis.summary && <p className="text-zinc-800">{analysis.summary}</p>
+      )}
 
       {analysis.redFlags.length > 0 && (
         <div>
@@ -255,34 +272,40 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
         </div>
       )}
 
-      {analysis.advice && (
+      {!noMessage && analysis.advice && (
         <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
           <span className="font-semibold">{s.whatToDo} </span>
           {analysis.advice}
         </p>
       )}
-      <p className="text-sm text-zinc-700">
-        <span className="font-semibold">{s.report} </span>
-        {report}
-      </p>
+      {isWarning && (
+        <>
+          <p className="text-sm text-zinc-700">
+            <span className="font-semibold">{s.report} </span>
+            {report}
+          </p>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={shareCard}
-          disabled={sharing}
-          className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300 disabled:opacity-60"
-        >
-          {s.shareCard}
-        </button>
-        <button
-          type="button"
-          onClick={copyText}
-          className="rounded-lg px-4 py-2 text-sm font-semibold text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-zinc-300"
-        >
-          {copied ? s.copied : s.copyText}
-        </button>
-      </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={shareCard}
+              disabled={sharing}
+              className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300 disabled:opacity-60"
+            >
+              {s.shareCard}
+            </button>
+            <button
+              type="button"
+              onClick={copyText}
+              className="rounded-lg px-4 py-2 text-sm font-semibold text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-zinc-300"
+            >
+              {copied ? s.copied : s.copyText}
+            </button>
+          </div>
+        </>
+      )}
+
+      <p className="text-xs text-zinc-500">{s.disclaimer}</p>
 
       <footer className="flex flex-wrap gap-x-4 gap-y-1 border-t border-zinc-100 pt-3 font-mono text-xs text-zinc-500">
         <span>Model: {meta.model}</span>

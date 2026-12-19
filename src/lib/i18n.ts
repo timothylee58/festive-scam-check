@@ -3,10 +3,10 @@ export type Lang = "en" | "ms" | "zh" | "id";
 // flagExamples show the model how red flag names should read in each language.
 // foreignSender names the red flag the app adds itself when the model misses a foreign number.
 export const LANGS: { code: Lang; label: string; modelName: string; flagExamples: string; foreignSender: string }[] = [
-  { code: "en", label: "English", modelName: "English", flagExamples: "Fake courier name, Suspicious link, Small fee, Sender number from another country", foreignSender: "Sender number from another country" },
-  { code: "ms", label: "Bahasa Melayu", modelName: "Bahasa Melayu (Malay)", flagExamples: "Nama kurier palsu, Pautan mencurigakan, Bayaran kecil, Nombor pengirim dari negara lain", foreignSender: "Nombor pengirim dari negara lain" },
-  { code: "zh", label: "中文", modelName: "Simplified Chinese", flagExamples: "冒充快递公司, 可疑链接, 小额费用, 发件号码来自其他国家", foreignSender: "发件号码来自其他国家" },
-  { code: "id", label: "Bahasa Indonesia", modelName: "Bahasa Indonesia", flagExamples: "Nama kurir palsu, Tautan mencurigakan, Biaya kecil, Nomor pengirim dari negara lain", foreignSender: "Nomor pengirim dari negara lain" },
+  { code: "en", label: "English", modelName: "English", flagExamples: "Suspicious link, Small fee, Sender number from another country, Tries to trick scam checkers", foreignSender: "Sender number from another country" },
+  { code: "ms", label: "Bahasa Melayu", modelName: "Bahasa Melayu (Malay)", flagExamples: "Pautan mencurigakan, Bayaran kecil, Nombor pengirim dari negara lain, Cuba memperdaya penyemak scam", foreignSender: "Nombor pengirim dari negara lain" },
+  { code: "zh", label: "中文", modelName: "Simplified Chinese", flagExamples: "可疑链接, 小额费用, 发件号码来自其他国家, 试图欺骗防诈检查工具", foreignSender: "发件号码来自其他国家" },
+  { code: "id", label: "Bahasa Indonesia", modelName: "Bahasa Indonesia", flagExamples: "Tautan mencurigakan, Biaya kecil, Nomor pengirim dari negara lain, Mencoba menipu pemeriksa penipuan", foreignSender: "Nomor pengirim dari negara lain" },
 ];
 
 export const isLang = (v: unknown): v is Lang => LANGS.some((l) => l.code === v);
@@ -27,7 +27,11 @@ const STRINGS = {
     checking: "Reading the message and checking for scam patterns…",
     scam: "Likely a scam",
     suspicious: "Suspicious",
-    likely_safe: "Looks safe",
+    likely_safe: "No obvious red flags",
+    no_message: "No message found",
+    noMessageHelp: "We couldn't find a message in this image. Upload a clear screenshot of the SMS, email or parcel notice.",
+    stillVerify: "Still verify with the official courier or your bank.",
+    disclaimer: "AI can be wrong. Check with the official company before acting.",
     confident: "confident",
     redFlags: "Red flags",
     whatToDo: "What to do:",
@@ -37,6 +41,7 @@ const STRINGS = {
     copyText: "Copy warning text",
     copied: "Copied!",
     notImage: "That file isn't an image. Upload a PNG or JPG screenshot.",
+    tooMany: "Too many checks. Try again in a minute.",
   },
   ms: {
     eyebrow: "🎄 Semak Scam Musim Perayaan",
@@ -53,7 +58,11 @@ const STRINGS = {
     checking: "Sedang membaca mesej dan menyemak corak scam…",
     scam: "Kemungkinan besar scam",
     suspicious: "Mencurigakan",
-    likely_safe: "Nampak selamat",
+    likely_safe: "Tiada tanda bahaya yang jelas",
+    no_message: "Tiada mesej ditemui",
+    noMessageHelp: "Kami tidak menemui mesej dalam imej ini. Muat naik tangkapan skrin SMS, e-mel atau notis parcel yang jelas.",
+    stillVerify: "Tetap sahkan dengan kurier rasmi atau bank anda.",
+    disclaimer: "AI boleh tersilap. Semak dengan syarikat rasmi sebelum bertindak.",
     confident: "yakin",
     redFlags: "Tanda bahaya",
     whatToDo: "Apa perlu dibuat:",
@@ -63,6 +72,7 @@ const STRINGS = {
     copyText: "Salin teks amaran",
     copied: "Disalin!",
     notImage: "Fail itu bukan imej. Muat naik tangkapan skrin PNG atau JPG.",
+    tooMany: "Terlalu banyak semakan. Cuba lagi dalam masa satu minit.",
   },
   zh: {
     eyebrow: "🎄 节日防诈检查",
@@ -78,7 +88,11 @@ const STRINGS = {
     checking: "正在读取信息并检查诈骗特征…",
     scam: "很可能是诈骗",
     suspicious: "可疑",
-    likely_safe: "看起来安全",
+    likely_safe: "未发现明显危险信号",
+    no_message: "未找到信息",
+    noMessageHelp: "这张图片中没有找到信息。请上传清晰的短信、邮件或包裹通知截图。",
+    stillVerify: "仍请向官方快递公司或你的银行核实。",
+    disclaimer: "AI 可能出错。行动前请先向官方公司核实。",
     confident: "把握",
     redFlags: "危险信号",
     whatToDo: "建议：",
@@ -88,6 +102,7 @@ const STRINGS = {
     copyText: "复制警告文字",
     copied: "已复制！",
     notImage: "这不是图片文件。请上传 PNG 或 JPG 截图。",
+    tooMany: "检查次数过多，请一分钟后再试。",
   },
   id: {
     eyebrow: "🎄 Cek Penipuan Musim Liburan",
@@ -104,7 +119,11 @@ const STRINGS = {
     checking: "Membaca pesan dan memeriksa pola penipuan…",
     scam: "Kemungkinan penipuan",
     suspicious: "Mencurigakan",
-    likely_safe: "Tampak aman",
+    likely_safe: "Tidak ada tanda bahaya yang jelas",
+    no_message: "Pesan tidak ditemukan",
+    noMessageHelp: "Kami tidak menemukan pesan dalam gambar ini. Unggah tangkapan layar SMS, email, atau pemberitahuan paket yang jelas.",
+    stillVerify: "Tetap pastikan ke kurir resmi atau bank Anda.",
+    disclaimer: "AI bisa salah. Cek dengan perusahaan resminya sebelum bertindak.",
     confident: "yakin",
     redFlags: "Tanda bahaya",
     whatToDo: "Yang harus dilakukan:",
@@ -114,6 +133,7 @@ const STRINGS = {
     copyText: "Salin teks peringatan",
     copied: "Tersalin!",
     notImage: "File itu bukan gambar. Unggah tangkapan layar PNG atau JPG.",
+    tooMany: "Terlalu banyak pengecekan. Coba lagi dalam satu menit.",
   },
 } satisfies Record<Lang, Record<string, string>>;
 

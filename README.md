@@ -36,8 +36,31 @@ Next.js (App Router) · TypeScript · Tailwind CSS · Nebius Token Factory (`goo
 - Answers in English, Bahasa Melayu, 中文 or Bahasa Indonesia
 - Shareable warning card (PNG, uses the phone share sheet when available) and copyable warning text
 
+## Cloudflare
+
+The app runs on Cloudflare Workers through [OpenNext](https://opennext.js.org/cloudflare). Settings are in `wrangler.jsonc`.
+
+To try it locally in the Workers runtime, let Wrangler read the same key file, then start the preview:
+
+```bash
+ln -s .env.local .dev.vars
+npm run preview
+```
+
+To deploy, set the key once as a secret, then deploy:
+
+```bash
+npx wrangler secret put NEBIUS_API_KEY
+npm run deploy
+```
+
+Always deploy with `npm run deploy`. OpenNext copies `.env.local` into the Worker code, and `scripts/strip-env.mjs` removes it again as part of that command.
+
+`/api/check` allows about 5 checks a minute per visitor and 30 a minute overall, counted separately in each Cloudflare location. This slows abuse but is not a spending cap, so set a budget in Nebius too. The limits don't apply in `npm run dev` or `npm start`.
+
 ## Roadmap
 
-- Public deploy + rate limiting
+- Public deploy
+- Next fixes: see [docs/edge-cases.md](docs/edge-cases.md)
 
 The sample screenshot in `public/samples` is fictional: the courier, number and link are made up.

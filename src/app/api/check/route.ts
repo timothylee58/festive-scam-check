@@ -1,12 +1,28 @@
 import { findCountry } from "@/lib/countries";
 import { isLang, LANGS } from "@/lib/i18n";
 import { analyseScreenshot, NEBIUS_MODEL } from "@/lib/nebius";
+import { isRateLimited } from "@/lib/rateLimit";
 import type { CheckError, CheckResponse } from "@/lib/types";
 
 const MAX_BYTES = 4 * 1024 * 1024;
+// Leaves room for the multipart wrapper around a 4 MB image.
+const MAX_REQUEST_BYTES = 5 * 1024 * 1024;
 const ALLOWED = ["image/png", "image/jpeg", "image/webp"];
 
+// The model call gives up after 55 seconds, just before this limit.
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
+  if (Number(request.headers.get("content-length")) > MAX_REQUEST_BYTES) {
+    return Response.json({ error: "Image is over 4 MB." } satisfies CheckError, { status: 413 });
+  }
+  if (await isRateLimited(request)) {
+    return Response.json(
+      { error: "Too many checks. Try again in a minute.", code: "rate_limited" } satisfies CheckError,
+      { status: 429, headers: { "Retry-After": "60" } },
+    );
+  }
+
   let form: FormData;
   try {
     form = await request.formData();

@@ -1,9 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Backdrop, RedPacket, Ticket } from "@/components/scenes";
 import { COUNTRIES, type CountryCode } from "@/lib/countries";
-import { LANGS, t, type Lang, type Strings } from "@/lib/i18n";
+import { LANGS, type Lang, type Strings } from "@/lib/i18n";
 import { shrinkImage } from "@/lib/image";
+import { DEFAULT_SEASON, type Season } from "@/lib/seasons";
+import { seasonStrings } from "@/lib/seasonStrings";
 import { renderShareCard, warningText } from "@/lib/shareCard";
 import type { CheckError, CheckResponse, ErrorCode, Verdict } from "@/lib/types";
 
@@ -44,14 +47,22 @@ const STAMP_TONE: Record<Tone, string> = {
 };
 
 const focusRing = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/40";
+// For controls that sit straight on the page, which is dark in some seasons.
+const pageFocusRing = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus";
 
-const selectClass = `min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink disabled:opacity-60 ${focusRing}`;
+const selectClass = `min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink disabled:opacity-60 ${pageFocusRing}`;
 
 const primaryButton = `min-h-11 rounded-lg bg-accent px-5 py-2 font-semibold text-surface hover:bg-accent/90 disabled:opacity-60 ${focusRing}`;
 
 const linkClass = "font-semibold text-accent underline underline-offset-4";
 
+// The script in <head> has already put the season on <html>, and it doesn't change while the page is open.
+const noSubscription = () => () => {};
+const readSeason = () => document.documentElement.dataset.season as Season;
+const defaultSeason = () => DEFAULT_SEASON;
+
 export function ScamChecker() {
+  const season = useSyncExternalStore(noSubscription, readSeason, defaultSeason);
   const [lang, setLang] = useState<Lang>("en");
   const [country, setCountry] = useState<CountryCode>("MY");
   const [status, setStatus] = useState<Status>("idle");
@@ -63,7 +74,14 @@ export function ScamChecker() {
   const [lastFile, setLastFile] = useState<File | null>(null);
   // Only the newest check may update the page, so a slow older request can't overwrite a newer answer.
   const latestRequest = useRef(0);
-  const s = t(lang);
+  const s = seasonStrings(season, lang);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (root.dataset.season !== season) return;
+    delete root.dataset.seasonSwap;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(root).getPropertyValue("--bg").trim());
+  }, [season]);
 
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-Hans" : lang;
@@ -148,18 +166,43 @@ export function ScamChecker() {
 
   const started = preview !== null;
 
+  const uploadLayout = started
+    ? "gap-4 p-3 text-start min-[820px]:flex-col min-[820px]:gap-5 min-[820px]:p-6 min-[820px]:text-center"
+    : "min-h-64 flex-col justify-center gap-3 p-6 text-center";
+  const uploadContent = preview ? (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview, not optimisable */}
+      <img
+        src={preview}
+        alt=""
+        className="size-16 shrink-0 rounded-md object-cover object-top shadow-md min-[820px]:h-auto min-[820px]:max-h-[420px] min-[820px]:w-auto min-[820px]:max-w-[230px] min-[820px]:object-contain min-[820px]:shadow-lg"
+      />
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className={linkClass}>{s.different}</span>
+        <span className="text-sm text-ink-2">{s.privacy}</span>
+      </span>
+    </>
+  ) : (
+    <>
+      <span className="rounded-lg bg-accent px-6 py-3 text-lg font-semibold text-surface">{s.choose}</span>
+      <span className="text-sm text-ink-2 pointer-coarse:hidden">{s.drop}</span>
+      <span className="max-w-64 text-pretty text-ink-2">{s.dropHint}</span>
+    </>
+  );
+
   return (
-    <div className="flex flex-col gap-6 min-[820px]:gap-10">
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 min-[820px]:gap-10 sm:px-6 sm:py-14">
+      <Backdrop season={season} />
       <header className="flex flex-col gap-3">
-        <p className="text-sm font-semibold uppercase tracking-wider text-accent">{s.season}</p>
-        <h1 className="max-w-3xl font-display text-[clamp(30px,5vw,50px)] font-extrabold leading-[1.08] text-balance">{s.title}</h1>
-        <p className={`max-w-2xl text-lg text-pretty text-ink-2 ${started ? "max-[820px]:hidden" : ""}`}>{s.intro}</p>
+        <p className="text-sm font-semibold uppercase tracking-wider text-on-page-accent">{s.season}</p>
+        <h1 className="max-w-3xl font-head text-[clamp(30px,5vw,50px)] [font-weight:var(--season-weight)] leading-[1.08] text-balance">{s.title}</h1>
+        <p className={`max-w-2xl text-lg text-pretty text-on-page-2 ${started ? "max-[820px]:hidden" : ""}`}>{s.intro}</p>
       </header>
 
       <div className="grid gap-5 min-[820px]:grid-cols-[5fr_7fr] min-[820px]:items-start min-[820px]:gap-8">
         <section aria-label={s.choose} className="flex min-w-0 flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1 text-sm text-ink-2">
+            <label className="flex flex-col gap-1 text-sm text-on-page-2">
               {s.country}
               <select
                 value={country}
@@ -174,7 +217,7 @@ export function ScamChecker() {
                 ))}
               </select>
             </label>
-            <label className="flex flex-col gap-1 text-sm text-ink-2">
+            <label className="flex flex-col gap-1 text-sm text-on-page-2">
               {s.language}
               <select
                 value={lang}
@@ -201,33 +244,24 @@ export function ScamChecker() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             disabled={busy}
-            className={`flex w-full items-center rounded-2xl border-2 border-dashed transition-colors disabled:cursor-wait ${focusRing} ${
-              dragging ? "border-accent bg-surface-2" : "border-ink-2/50 bg-surface hover:border-accent"
-            } ${
-              started
-                ? "gap-4 p-3 text-start min-[820px]:flex-col min-[820px]:gap-5 min-[820px]:p-6 min-[820px]:text-center"
-                : "min-h-64 flex-col justify-center gap-3 p-6 text-center"
+            className={`w-full transition-colors disabled:cursor-wait ${pageFocusRing} ${
+              season === "xmas"
+                ? `flex items-center rounded-2xl border-2 border-dashed text-ink ${uploadLayout} ${
+                    dragging ? "border-accent bg-surface-2" : "border-ink-2/50 bg-surface hover:border-accent"
+                  }`
+                : `block rounded-md ${dragging ? "ring-4 ring-focus" : ""}`
             }`}
           >
-            {preview ? (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview, not optimisable */}
-                <img
-                  src={preview}
-                  alt=""
-                  className="size-16 shrink-0 rounded-md object-cover object-top shadow-md min-[820px]:h-auto min-[820px]:max-h-[420px] min-[820px]:w-auto min-[820px]:max-w-[230px] min-[820px]:object-contain min-[820px]:shadow-lg"
-                />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className={linkClass}>{s.different}</span>
-                  <span className="text-sm text-ink-2">{s.privacy}</span>
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="rounded-lg bg-accent px-6 py-3 text-lg font-semibold text-surface">{s.choose}</span>
-                <span className="text-sm text-ink-2 pointer-coarse:hidden">{s.drop}</span>
-                <span className="max-w-64 text-pretty text-ink-2">{s.dropHint}</span>
-              </>
+            {season === "xmas" && uploadContent}
+            {season === "newyear" && (
+              <Ticket lang={lang} compact={started} inner={uploadLayout}>
+                {uploadContent}
+              </Ticket>
+            )}
+            {season === "cny" && (
+              <RedPacket compact={started} inner={uploadLayout}>
+                {uploadContent}
+              </RedPacket>
             )}
           </button>
           <input
@@ -243,7 +277,7 @@ export function ScamChecker() {
               e.target.value = "";
             }}
           />
-          {!started && <p className="text-sm text-ink-2">{s.privacy}</p>}
+          {!started && <p className="text-sm text-on-page-2">{s.privacy}</p>}
         </section>
 
         <section aria-live="polite" aria-busy={busy} className="min-w-0">
@@ -305,7 +339,7 @@ export function ScamChecker() {
 
 function LabelCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="animate-[fadein_.3s_ease-out] overflow-hidden rounded-[18px] bg-surface">
+    <div className="animate-[fadein_.3s_ease-out] overflow-hidden rounded-[18px] bg-surface text-ink">
       <div aria-hidden className="label-strip h-1.5" />
       <div className="flex flex-col gap-6 p-5 sm:p-8">{children}</div>
     </div>

@@ -12,7 +12,7 @@ function readSeason() {
   const value = (name: string) => css.getPropertyValue(name).trim();
   const cjk = `"PingFang SC", "Noto Sans SC", "Microsoft YaHei"`;
   return {
-    bg: value("--bg"),
+    bg: value("--card-bg"),
     ink: value("--ink"),
     ink2: value("--ink-2"),
     accent: value("--accent"),

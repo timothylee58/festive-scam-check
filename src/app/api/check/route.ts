@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const country = findCountry(String(form.get("country") ?? ""));
   const langField = form.get("lang");
   const lang = isLang(langField) ? langField : "en";
-  const answerLanguage = LANGS.find((l) => l.code === lang)!.modelName;
+  const { modelName: answerLanguage, flagExamples, foreignSender } = LANGS.find((l) => l.code === lang)!;
 
   // The image is only forwarded to the model and never stored.
   const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
@@ -36,11 +36,11 @@ export async function POST(request: Request) {
 
   const started = performance.now();
   try {
-    const analysis = await analyseScreenshot(dataUrl, { country, answerLanguage });
+    const analysis = await analyseScreenshot(dataUrl, { country, answerLanguage, flagExamples, foreignSender });
     const latencyMs = Math.round(performance.now() - started);
     const body: CheckResponse = {
       analysis,
-      report: country.report,
+      report: country.report[lang],
       meta: { model: NEBIUS_MODEL, country: country.code, latencyMs, provider: "Nebius Token Factory" },
     };
     return Response.json(body);

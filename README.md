@@ -27,7 +27,7 @@ Open http://localhost:3000 and click **Try a fictional fake parcel SMS**.
 
 ## Stack
 
-Next.js (App Router) · TypeScript · Tailwind CSS · Nebius Token Factory (`Qwen/Qwen2.5-VL-72B-Instruct` by default, override with `NEBIUS_MODEL`).
+Next.js (App Router) · TypeScript · Tailwind CSS · Nebius Token Factory (`google/gemma-3-27b-it` by default, override with `NEBIUS_MODEL`).
 
 ## Features
 
@@ -38,7 +38,6 @@ Next.js (App Router) · TypeScript · Tailwind CSS · Nebius Token Factory (`Qwe
 
 ## Roadmap
 
-- Translate the "report it" line into the chosen language
 - Public deploy + rate limiting
 
 The sample screenshot in `public/samples` is fictional: the courier, number and link are made up.

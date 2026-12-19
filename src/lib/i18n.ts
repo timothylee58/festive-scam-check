@@ -1,10 +1,12 @@
 export type Lang = "en" | "ms" | "zh" | "id";
 
-export const LANGS: { code: Lang; label: string; modelName: string }[] = [
-  { code: "en", label: "English", modelName: "English" },
-  { code: "ms", label: "Bahasa Melayu", modelName: "Bahasa Melayu (Malay)" },
-  { code: "zh", label: "中文", modelName: "Simplified Chinese" },
-  { code: "id", label: "Bahasa Indonesia", modelName: "Bahasa Indonesia" },
+// flagExamples show the model how red flag names should read in each language.
+// foreignSender names the red flag the app adds itself when the model misses a foreign number.
+export const LANGS: { code: Lang; label: string; modelName: string; flagExamples: string; foreignSender: string }[] = [
+  { code: "en", label: "English", modelName: "English", flagExamples: "Fake courier name, Suspicious link, Small fee, Sender number from another country", foreignSender: "Sender number from another country" },
+  { code: "ms", label: "Bahasa Melayu", modelName: "Bahasa Melayu (Malay)", flagExamples: "Nama kurier palsu, Pautan mencurigakan, Bayaran kecil, Nombor pengirim dari negara lain", foreignSender: "Nombor pengirim dari negara lain" },
+  { code: "zh", label: "中文", modelName: "Simplified Chinese", flagExamples: "冒充快递公司, 可疑链接, 小额费用, 发件号码来自其他国家", foreignSender: "发件号码来自其他国家" },
+  { code: "id", label: "Bahasa Indonesia", modelName: "Bahasa Indonesia", flagExamples: "Nama kurir palsu, Tautan mencurigakan, Biaya kecil, Nomor pengirim dari negara lain", foreignSender: "Nomor pengirim dari negara lain" },
 ];
 
 export const isLang = (v: unknown): v is Lang => LANGS.some((l) => l.code === v);

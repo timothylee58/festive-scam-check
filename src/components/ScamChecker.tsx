@@ -86,7 +86,7 @@ export function ScamChecker() {
         const data = (await res.json().catch(() => ({ error: "Bad response" }))) as CheckResponse | CheckError;
         if (!res.ok || "error" in data) {
           const code = "code" in data ? data.code : undefined;
-          throw new CheckFailure(code ? ERROR_KEYS[code] : "checkFailed");
+          throw new CheckFailure((code && ERROR_KEYS[code]) ?? "checkFailed");
         }
         if (requestId !== latestRequest.current) return;
         setResult(data);
@@ -261,6 +261,7 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [manualCopy, setManualCopy] = useState<string | null>(null);
 
   const shareCard = async () => {
     setSharing(true);
@@ -293,12 +294,14 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
   const copyText = async () => {
     setActionError(null);
     const text = warningText(data, s, window.location.origin);
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // Older in-app browsers (e.g. inside WhatsApp or Facebook) block the Clipboard API but still allow execCommand.
-      if (!legacyCopy(text)) {
+    // execCommand runs first, while the tap still counts as a user gesture; in-app browsers (WhatsApp, Facebook)
+    // often block the Clipboard API but allow it.
+    if (!legacyCopy(text)) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
         setActionError(s.copyFailed);
+        setManualCopy(text);
         return;
       }
     }
@@ -376,6 +379,16 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
             <p role="alert" className="text-sm text-red-700">
               {actionError}
             </p>
+          )}
+          {manualCopy && (
+            <textarea
+              readOnly
+              value={manualCopy}
+              rows={6}
+              aria-label={s.copyText}
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full rounded-lg border border-zinc-300 p-3 text-sm text-zinc-800"
+            />
           )}
         </>
       )}

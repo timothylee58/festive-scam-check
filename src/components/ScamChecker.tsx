@@ -46,6 +46,8 @@ export function ScamChecker() {
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const [lastFile, setLastFile] = useState<File | null>(null);
+  // Only the newest check may update the page, so a slow older request can't overwrite a newer answer.
+  const latestRequest = useRef(0);
   const s = t(lang);
 
   useEffect(() => {
@@ -66,6 +68,7 @@ export function ScamChecker() {
           return URL.createObjectURL(file);
         });
       }
+      const requestId = ++latestRequest.current;
       setStatus("checking");
       setResult(null);
       setError(null);
@@ -85,9 +88,11 @@ export function ScamChecker() {
           const code = "code" in data ? data.code : undefined;
           throw new CheckFailure(code ? ERROR_KEYS[code] : "checkFailed");
         }
+        if (requestId !== latestRequest.current) return;
         setResult(data);
         setStatus("done");
       } catch (err) {
+        if (requestId !== latestRequest.current) return;
         setError(err instanceof CheckFailure ? err.key : "checkFailed");
         setStatus("error");
       }
@@ -104,9 +109,16 @@ export function ScamChecker() {
   };
 
   const trySample = useCallback(async () => {
-    const res = await fetch("/samples/fake-parcel-sms.png");
-    const blob = await res.blob();
-    void check(new File([blob], "fake-parcel-sms.png", { type: "image/png" }));
+    // Lock the controls while the sample downloads, so nothing else starts a check in between.
+    setStatus("checking");
+    try {
+      const res = await fetch("/samples/fake-parcel-sms.png");
+      const blob = await res.blob();
+      void check(new File([blob], "fake-parcel-sms.png", { type: "image/png" }));
+    } catch {
+      setError("networkError");
+      setStatus("error");
+    }
   }, [check]);
 
   const onDrop = (e: React.DragEvent) => {
@@ -222,7 +234,7 @@ export function ScamChecker() {
           {status === "error" && (
             <div role="alert" className="flex flex-col items-start gap-3 rounded-2xl bg-red-50 p-6 text-sm text-red-800 ring-1 ring-red-200">
               <p>{error && s[error]}</p>
-              {lastFile && error !== "notImage" && error !== "badType" && error !== "tooLarge" && (
+              {lastFile && !["notImage", "badType", "tooLarge", "unreadable"].includes(error ?? "") && (
                 <button
                   type="button"
                   onClick={() => void check(lastFile)}

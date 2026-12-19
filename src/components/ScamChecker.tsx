@@ -8,11 +8,12 @@ import { renderShareCard, warningText } from "@/lib/shareCard";
 import type { CheckError, CheckResponse, ErrorCode, Verdict } from "@/lib/types";
 
 type Status = "idle" | "checking" | "done" | "error";
-type ErrorKey = "notImage" | "tooMany" | "tooLarge" | "badType" | "checkFailed" | "networkError" | "unreadable";
+type ErrorKey = "notImage" | "tooMany" | "dailyLimit" | "tooLarge" | "badType" | "checkFailed" | "networkError" | "unreadable";
 
 // Server errors arrive in English, so the page shows its own translation of each known code.
 const ERROR_KEYS: Record<ErrorCode, ErrorKey> = {
   rate_limited: "tooMany",
+  daily_limit: "dailyLimit",
   too_large: "tooLarge",
   bad_type: "badType",
   no_image: "checkFailed",
@@ -235,7 +236,7 @@ export function ScamChecker() {
           {status === "error" && (
             <div role="alert" className="flex flex-col items-start gap-3 rounded-2xl bg-red-50 p-6 text-sm text-red-800 ring-1 ring-red-200">
               <p>{error && s[error]}</p>
-              {lastFile && !["notImage", "badType", "tooLarge", "unreadable"].includes(error ?? "") && (
+              {lastFile && !["notImage", "badType", "tooLarge", "unreadable", "dailyLimit"].includes(error ?? "") && (
                 <button
                   type="button"
                   onClick={() => void check(lastFile)}

@@ -15,13 +15,14 @@ The tables further down describe the app **before** the fixes in the next sectio
 | Nothing said the AI can be wrong | Disclaimer on every result, on the share card and in the copied text |
 | Text in a screenshot telling the AI to answer "safe" | Treated as a red flag, and the verdict is at least "suspicious" |
 | No limit on checks | About 5 a minute per visitor and 30 a minute overall, on Cloudflare. Over 5 MB is refused before it is read |
+| The rate limit can be bypassed, so it doesn't cap spending | Hard limit of 500 checks a day for everyone together, counted in one Durable Object |
 | Phone's share sheet fails | Downloads the card instead |
 
 ## Recommended solutions for the rest
 
 | Order | Problem | Recommended solution | Effort |
 |---|---|---|---|
-| 1 | The rate limit is approximate and counted per Cloudflare location, so it doesn't cap spending | Set a budget or prepaid limit in Nebius. If that isn't enough, count checks per day in a Durable Object and stop at a set number | Small, then medium |
+| 1 | The daily limit caps checks, not cost, and one person could use up the whole day | Set a budget or prepaid limit in Nebius. If someone does use up the day, add Cloudflare Turnstile | Small |
 | 2 | Slow checks (20 seconds or more at busy times) look frozen | After 10 seconds show "Still checking, this can take up to a minute". Keep the image and offer "Try again" if it fails | Small |
 | 3 | Errors are in English and don't say what went wrong | Give each error a code, as the rate limit now has, and translate it on the page | Small |
 | 4 | Broken or empty files reach the model | Check the first bytes of the file for PNG, JPEG or WebP and reply "We can't read this image" | Small |

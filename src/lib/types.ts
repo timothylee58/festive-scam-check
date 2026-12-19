@@ -31,4 +31,4 @@ export interface CheckError {
   code?: ErrorCode;
 }
 
-export type ErrorCode = "rate_limited" | "too_large" | "bad_type" | "no_image" | "bad_request" | "check_failed";
+export type ErrorCode = "rate_limited" | "daily_limit" | "too_large" | "bad_type" | "no_image" | "bad_request" | "check_failed";

@@ -56,7 +56,11 @@ npm run deploy
 
 Always deploy with `npm run deploy`. OpenNext copies `.env.local` into the Worker code, and `scripts/strip-env.mjs` removes it again as part of that command.
 
-`/api/check` allows about 5 checks a minute per visitor and 30 a minute overall, counted separately in each Cloudflare location. This slows abuse but is not a spending cap, so set a budget in Nebius too. The limits don't apply in `npm run dev` or `npm start`.
+`/api/check` allows about 5 checks a minute per visitor and 30 a minute overall, counted separately in each Cloudflare location. Scripts can get around this.
+
+The hard limit is `DAILY_CHECK_LIMIT` in `wrangler.jsonc`: 500 checks a day for everyone together, counted in one Durable Object (`cloudflare/dailyCounter.mjs`) and reset at midnight UTC. Only checks that reach the model count. It limits the number of checks, not the cost, so set a budget in Nebius too.
+
+These limits don't apply in `npm run dev` or `npm start`.
 
 ## Roadmap
 

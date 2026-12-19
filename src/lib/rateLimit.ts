@@ -4,9 +4,15 @@ interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
+interface DailyCounter {
+  take(limit: number): Promise<boolean>;
+}
+
 interface RateLimitBindings {
   PER_IP_LIMITER?: RateLimiter;
   GLOBAL_LIMITER?: RateLimiter;
+  DAILY_COUNTER?: { getByName(name: string): DailyCounter };
+  DAILY_CHECK_LIMIT?: string;
 }
 
 function getBindings(): RateLimitBindings {
@@ -25,4 +31,16 @@ export async function isRateLimited(request: Request): Promise<boolean> {
   if (PER_IP_LIMITER && !(await PER_IP_LIMITER.limit({ key: ip })).success) return true;
   if (GLOBAL_LIMITER && !(await GLOBAL_LIMITER.limit({ key: "global" })).success) return true;
   return false;
+}
+
+// Uses up one of today's checks. Returns false once DAILY_CHECK_LIMIT is reached.
+export async function takeDailyCheck(): Promise<boolean> {
+  const { DAILY_COUNTER, DAILY_CHECK_LIMIT } = getBindings();
+  if (!DAILY_COUNTER) return true;
+  const limit = Number(DAILY_CHECK_LIMIT);
+  // A typo must not switch the limit off.
+  if (!DAILY_CHECK_LIMIT || !Number.isInteger(limit) || limit < 0) {
+    throw new Error("DAILY_CHECK_LIMIT must be a whole number");
+  }
+  return DAILY_COUNTER.getByName("global").take(limit);
 }

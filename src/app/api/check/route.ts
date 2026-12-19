@@ -1,7 +1,7 @@
 import { findCountry } from "@/lib/countries";
 import { isLang, LANGS } from "@/lib/i18n";
 import { analyseScreenshot, NEBIUS_MODEL } from "@/lib/nebius";
-import { isRateLimited } from "@/lib/rateLimit";
+import { isRateLimited, takeDailyCheck } from "@/lib/rateLimit";
 import type { CheckError, CheckResponse } from "@/lib/types";
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -52,6 +52,13 @@ export async function POST(request: Request) {
 
   const started = performance.now();
   try {
+    // Only checks that are about to reach the model count, so bad requests can't use up the day's allowance.
+    if (!(await takeDailyCheck())) {
+      return Response.json(
+        { error: "Daily limit reached. Try again tomorrow.", code: "daily_limit" } satisfies CheckError,
+        { status: 429 },
+      );
+    }
     const analysis = await analyseScreenshot(dataUrl, { country, answerLanguage, flagExamples, foreignSender });
     const latencyMs = Math.round(performance.now() - started);
     const body: CheckResponse = {

@@ -14,7 +14,7 @@ export const maxDuration = 60;
 
 export async function POST(request: Request) {
   if (Number(request.headers.get("content-length")) > MAX_REQUEST_BYTES) {
-    return Response.json({ error: "Image is over 4 MB." } satisfies CheckError, { status: 413 });
+    return Response.json({ error: "Image is over 4 MB.", code: "too_large" } satisfies CheckError, { status: 413 });
   }
   if (await isRateLimited(request)) {
     return Response.json(
@@ -27,18 +27,18 @@ export async function POST(request: Request) {
   try {
     form = await request.formData();
   } catch {
-    return Response.json({ error: "Send the screenshot as multipart form data." } satisfies CheckError, { status: 400 });
+    return Response.json({ error: "Send the screenshot as multipart form data.", code: "bad_request" } satisfies CheckError, { status: 400 });
   }
 
   const file = form.get("image");
   if (!(file instanceof File)) {
-    return Response.json({ error: "No screenshot attached." } satisfies CheckError, { status: 400 });
+    return Response.json({ error: "No screenshot attached.", code: "no_image" } satisfies CheckError, { status: 400 });
   }
   if (!ALLOWED.includes(file.type)) {
-    return Response.json({ error: "Use a PNG, JPEG or WebP image." } satisfies CheckError, { status: 415 });
+    return Response.json({ error: "Use a PNG, JPEG or WebP image.", code: "bad_type" } satisfies CheckError, { status: 415 });
   }
   if (file.size > MAX_BYTES) {
-    return Response.json({ error: "Image is over 4 MB." } satisfies CheckError, { status: 413 });
+    return Response.json({ error: "Image is over 4 MB.", code: "too_large" } satisfies CheckError, { status: 413 });
   }
 
   const country = findCountry(String(form.get("country") ?? ""));
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[check] analysis failed:", err);
     return Response.json(
-      { error: "The scam check failed. Please try again in a moment." } satisfies CheckError,
+      { error: "The scam check failed. Please try again in a moment.", code: "check_failed" } satisfies CheckError,
       { status: 502 },
     );
   }

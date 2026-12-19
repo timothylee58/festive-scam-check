@@ -5,9 +5,26 @@ import { COUNTRIES, type CountryCode } from "@/lib/countries";
 import { LANGS, t, type Lang, type Strings } from "@/lib/i18n";
 import { shrinkImage } from "@/lib/image";
 import { renderShareCard, warningText } from "@/lib/shareCard";
-import type { CheckError, CheckResponse, Verdict } from "@/lib/types";
+import type { CheckError, CheckResponse, ErrorCode, Verdict } from "@/lib/types";
 
 type Status = "idle" | "checking" | "done" | "error";
+type ErrorKey = "notImage" | "tooMany" | "tooLarge" | "badType" | "checkFailed" | "networkError" | "unreadable";
+
+// Server errors arrive in English, so the page shows its own translation of each known code.
+const ERROR_KEYS: Record<ErrorCode, ErrorKey> = {
+  rate_limited: "tooMany",
+  too_large: "tooLarge",
+  bad_type: "badType",
+  no_image: "checkFailed",
+  bad_request: "checkFailed",
+  check_failed: "checkFailed",
+};
+
+class CheckFailure extends Error {
+  constructor(readonly key: ErrorKey) {
+    super(key);
+  }
+}
 
 const VERDICT_STYLE: Record<Verdict, { tone: string; icon: string }> = {
   scam: { tone: "bg-red-50 text-red-800 ring-red-200", icon: "⛔" },
@@ -25,9 +42,12 @@ export function ScamChecker() {
   const [status, setStatus] = useState<Status>("idle");
   const [preview, setPreview] = useState<string | null>(null);
   const [result, setResult] = useState<CheckResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorKey | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [lastFile, setLastFile] = useState<File | null>(null);
+  // Only the newest check may update the page, so a slow older request can't overwrite a newer answer.
+  const latestRequest = useRef(0);
   const s = t(lang);
 
   useEffect(() => {
@@ -35,42 +55,71 @@ export function ScamChecker() {
   }, [lang]);
 
   const check = useCallback(
-    async (file: File) => {
+    async (file: File, opts: { lang: Lang; country: CountryCode } = { lang, country }) => {
       if (!file.type.startsWith("image/")) {
         setStatus("error");
-        setError(s.notImage);
+        setError("notImage");
         return;
       }
-      setPreview((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return URL.createObjectURL(file);
-      });
+      if (lastFile !== file) {
+        setLastFile(file);
+        setPreview((old) => {
+          if (old) URL.revokeObjectURL(old);
+          return URL.createObjectURL(file);
+        });
+      }
+      const requestId = ++latestRequest.current;
       setStatus("checking");
       setResult(null);
       setError(null);
       try {
+        const image = await shrinkImage(file).catch(() => {
+          throw new CheckFailure("unreadable");
+        });
         const body = new FormData();
-        body.append("image", await shrinkImage(file));
-        body.append("country", country);
-        body.append("lang", lang);
-        const res = await fetch("/api/check", { method: "POST", body });
-        const data = (await res.json()) as CheckResponse | CheckError;
-        if ("code" in data && data.code === "rate_limited") throw new Error(s.tooMany);
-        if (!res.ok || "error" in data) throw new Error("error" in data ? data.error : "Request failed");
+        body.append("image", image);
+        body.append("country", opts.country);
+        body.append("lang", opts.lang);
+        const res = await fetch("/api/check", { method: "POST", body }).catch(() => {
+          throw new CheckFailure("networkError");
+        });
+        const data = (await res.json().catch(() => ({ error: "Bad response" }))) as CheckResponse | CheckError;
+        if (!res.ok || "error" in data) {
+          const code = "code" in data ? data.code : undefined;
+          throw new CheckFailure((code && ERROR_KEYS[code]) ?? "checkFailed");
+        }
+        if (requestId !== latestRequest.current) return;
         setResult(data);
         setStatus("done");
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Something went wrong.");
+        if (requestId !== latestRequest.current) return;
+        setError(err instanceof CheckFailure ? err.key : "checkFailed");
         setStatus("error");
       }
     },
-    [country, lang, s.notImage, s.tooMany],
+    [country, lang, lastFile],
   );
 
+  // A result is written in the language and for the country it was checked with, so a change re-runs the check
+  // instead of leaving a summary and share card in the old language next to the new labels.
+  const changeSettings = (next: { lang: Lang; country: CountryCode }) => {
+    setLang(next.lang);
+    setCountry(next.country);
+    if (status === "done" && lastFile) void check(lastFile, next);
+  };
+
   const trySample = useCallback(async () => {
-    const res = await fetch("/samples/fake-parcel-sms.png");
-    const blob = await res.blob();
-    void check(new File([blob], "fake-parcel-sms.png", { type: "image/png" }));
+    // Lock the controls while the sample downloads, so nothing else starts a check in between.
+    setStatus("checking");
+    try {
+      const res = await fetch("/samples/fake-parcel-sms.png");
+      if (!res.ok) throw new Error(`Sample download failed: ${res.status}`);
+      const blob = await res.blob();
+      void check(new File([blob], "fake-parcel-sms.png", { type: "image/png" }));
+    } catch {
+      setError("networkError");
+      setStatus("error");
+    }
   }, [check]);
 
   const onDrop = (e: React.DragEvent) => {
@@ -95,7 +144,7 @@ export function ScamChecker() {
           {s.country}
           <select
             value={country}
-            onChange={(e) => setCountry(e.target.value as CountryCode)}
+            onChange={(e) => changeSettings({ lang, country: e.target.value as CountryCode })}
             disabled={busy}
             className={selectClass}
           >
@@ -108,7 +157,7 @@ export function ScamChecker() {
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600">
           {s.language}
-          <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} disabled={busy} className={selectClass}>
+          <select value={lang} onChange={(e) => changeSettings({ lang: e.target.value as Lang, country })} disabled={busy} className={selectClass}>
             {LANGS.map((l) => (
               <option key={l.code} value={l.code}>
                 {l.label}
@@ -184,8 +233,17 @@ export function ScamChecker() {
             </div>
           )}
           {status === "error" && (
-            <div role="alert" className="rounded-2xl bg-red-50 p-6 text-sm text-red-800 ring-1 ring-red-200">
-              {error}
+            <div role="alert" className="flex flex-col items-start gap-3 rounded-2xl bg-red-50 p-6 text-sm text-red-800 ring-1 ring-red-200">
+              <p>{error && s[error]}</p>
+              {lastFile && !["notImage", "badType", "tooLarge", "unreadable"].includes(error ?? "") && (
+                <button
+                  type="button"
+                  onClick={() => void check(lastFile)}
+                  className="rounded-lg bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300"
+                >
+                  {s.tryAgain}
+                </button>
+              )}
             </div>
           )}
           {status === "done" && result && <ResultCard data={result} s={s} />}
@@ -203,9 +261,12 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
   const isWarning = analysis.verdict === "scam" || analysis.verdict === "suspicious";
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [manualCopy, setManualCopy] = useState<string | null>(null);
 
   const shareCard = async () => {
     setSharing(true);
+    setActionError(null);
     try {
       const siteUrl = window.location.origin;
       const blob = await renderShareCard(data, s, siteUrl);
@@ -225,13 +286,26 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error(err);
+      setActionError(s.shareFailed);
     } finally {
       setSharing(false);
     }
   };
 
   const copyText = async () => {
-    await navigator.clipboard.writeText(warningText(data, s, window.location.origin));
+    setActionError(null);
+    const text = warningText(data, s, window.location.origin);
+    // execCommand runs first, while the tap still counts as a user gesture; in-app browsers (WhatsApp, Facebook)
+    // often block the Clipboard API but allow it.
+    if (!legacyCopy(text)) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        setActionError(s.copyFailed);
+        setManualCopy(text);
+        return;
+      }
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -302,6 +376,21 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
               {copied ? s.copied : s.copyText}
             </button>
           </div>
+          {actionError && (
+            <p role="alert" className="text-sm text-red-700">
+              {actionError}
+            </p>
+          )}
+          {manualCopy && (
+            <textarea
+              readOnly
+              value={manualCopy}
+              rows={6}
+              aria-label={s.copyText}
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full rounded-lg border border-zinc-300 p-3 text-sm text-zinc-800"
+            />
+          )}
         </>
       )}
 
@@ -315,4 +404,19 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
       </footer>
     </article>
   );
+}
+
+function legacyCopy(text: string): boolean {
+  const area = Object.assign(document.createElement("textarea"), { value: text, readOnly: true });
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
 }

@@ -27,15 +27,29 @@ class CheckFailure extends Error {
   }
 }
 
-const VERDICT_STYLE: Record<Verdict, { tone: string; icon: string }> = {
-  scam: { tone: "bg-red-50 text-red-800 ring-red-200", icon: "⛔" },
-  suspicious: { tone: "bg-amber-50 text-amber-900 ring-amber-200", icon: "⚠️" },
-  likely_safe: { tone: "bg-emerald-50 text-emerald-800 ring-emerald-200", icon: "✅" },
-  no_message: { tone: "bg-zinc-100 text-zinc-800 ring-zinc-300", icon: "❔" },
+type Tone = "danger" | "warn" | "ok" | "neutral";
+
+const VERDICT_TONE: Record<Verdict, Tone> = {
+  scam: "danger",
+  suspicious: "warn",
+  likely_safe: "ok",
+  no_message: "neutral",
 };
 
-const selectClass =
-  "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-200";
+const STAMP_TONE: Record<Tone, string> = {
+  danger: "border-danger bg-danger/6 text-danger",
+  warn: "border-warn bg-warn/6 text-warn",
+  ok: "border-ok bg-ok/6 text-ok",
+  neutral: "border-neutral bg-neutral/6 text-neutral",
+};
+
+const focusRing = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/40";
+
+const selectClass = `min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink disabled:opacity-60 ${focusRing}`;
+
+const primaryButton = `min-h-11 rounded-lg bg-accent px-5 py-2 font-semibold text-surface hover:bg-accent/90 disabled:opacity-60 ${focusRing}`;
+
+const linkClass = "font-semibold text-accent underline underline-offset-4";
 
 export function ScamChecker() {
   const [lang, setLang] = useState<Lang>("en");
@@ -132,44 +146,51 @@ export function ScamChecker() {
 
   const busy = status === "checking";
 
+  const started = preview !== null;
+
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6 min-[820px]:gap-10">
       <header className="flex flex-col gap-3">
-        <p className="text-sm font-semibold uppercase tracking-widest text-red-700">{s.eyebrow}</p>
-        <h1 className="text-3xl font-bold tracking-tight text-balance text-zinc-900 sm:text-4xl">{s.title}</h1>
-        <p className="max-w-2xl text-pretty text-zinc-600">{s.intro}</p>
+        <p className="text-sm font-semibold uppercase tracking-wider text-accent">{s.season}</p>
+        <h1 className="max-w-3xl font-display text-[clamp(30px,5vw,50px)] font-extrabold leading-[1.08] text-balance">{s.title}</h1>
+        <p className={`max-w-2xl text-lg text-pretty text-ink-2 ${started ? "max-[820px]:hidden" : ""}`}>{s.intro}</p>
       </header>
 
-      <div className="flex flex-wrap gap-4">
-        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600">
-          {s.country}
-          <select
-            value={country}
-            onChange={(e) => changeSettings({ lang, country: e.target.value as CountryCode })}
-            disabled={busy}
-            className={selectClass}
-          >
-            {COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.flag} {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-600">
-          {s.language}
-          <select value={lang} onChange={(e) => changeSettings({ lang: e.target.value as Lang, country })} disabled={busy} className={selectClass}>
-            {LANGS.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <div className="grid gap-5 min-[820px]:grid-cols-[5fr_7fr] min-[820px]:items-start min-[820px]:gap-8">
+        <section aria-label={s.choose} className="flex min-w-0 flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1 text-sm text-ink-2">
+              {s.country}
+              <select
+                value={country}
+                onChange={(e) => changeSettings({ lang, country: e.target.value as CountryCode })}
+                disabled={busy}
+                className={selectClass}
+              >
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.flag} {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm text-ink-2">
+              {s.language}
+              <select
+                value={lang}
+                onChange={(e) => changeSettings({ lang: e.target.value as Lang, country })}
+                disabled={busy}
+                className={selectClass}
+              >
+                {LANGS.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <section aria-label={s.drop} className="flex flex-col gap-3">
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
@@ -180,20 +201,32 @@ export function ScamChecker() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             disabled={busy}
-            className={`flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300 disabled:cursor-wait ${
-              dragging ? "border-red-500 bg-red-50" : "border-zinc-300 bg-white hover:border-red-400 hover:bg-red-50/40"
+            className={`flex w-full items-center rounded-2xl border-2 border-dashed transition-colors disabled:cursor-wait ${focusRing} ${
+              dragging ? "border-accent bg-surface-2" : "border-ink-2/50 bg-surface hover:border-accent"
+            } ${
+              started
+                ? "gap-4 p-3 text-start min-[820px]:flex-col min-[820px]:gap-5 min-[820px]:p-6 min-[820px]:text-center"
+                : "min-h-64 flex-col justify-center gap-3 p-6 text-center"
             }`}
           >
             {preview ? (
-              // eslint-disable-next-line @next/next/no-img-element -- local blob preview, not optimisable
-              <img src={preview} alt="" className="max-h-80 rounded-lg object-contain shadow" />
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview, not optimisable */}
+                <img
+                  src={preview}
+                  alt=""
+                  className="size-16 shrink-0 rounded-md object-cover object-top shadow-md min-[820px]:h-auto min-[820px]:max-h-[420px] min-[820px]:w-auto min-[820px]:max-w-[230px] min-[820px]:object-contain min-[820px]:shadow-lg"
+                />
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className={linkClass}>{s.different}</span>
+                  <span className="text-sm text-ink-2">{s.privacy}</span>
+                </span>
+              </>
             ) : (
               <>
-                <span aria-hidden className="text-4xl">
-                  📱
-                </span>
-                <span className="text-base font-semibold text-zinc-900">{s.drop}</span>
-                <span className="text-sm text-zinc-500">{s.dropHint}</span>
+                <span className="rounded-lg bg-accent px-6 py-3 text-lg font-semibold text-surface">{s.choose}</span>
+                <span className="text-sm text-ink-2 pointer-coarse:hidden">{s.drop}</span>
+                <span className="max-w-64 text-pretty text-ink-2">{s.dropHint}</span>
               </>
             )}
           </button>
@@ -210,42 +243,58 @@ export function ScamChecker() {
               e.target.value = "";
             }}
           />
-          <button
-            type="button"
-            onClick={trySample}
-            disabled={busy}
-            className="self-start text-sm font-medium text-red-700 underline underline-offset-4 hover:text-red-900 disabled:opacity-50"
-          >
-            {s.sample}
-          </button>
-          <p className="text-xs text-zinc-500">{s.privacy}</p>
+          {!started && <p className="text-sm text-ink-2">{s.privacy}</p>}
         </section>
 
-        <section aria-live="polite" aria-busy={busy} className="flex flex-col">
+        <section aria-live="polite" aria-busy={busy} className="min-w-0">
           {status === "idle" && (
-            <div className="flex h-full min-h-64 items-center justify-center rounded-2xl bg-zinc-100 p-6 text-center text-sm text-zinc-500">
-              {s.empty}
-            </div>
+            <LabelCard>
+              <p className="text-ink-2">{s.empty}</p>
+              <button type="button" onClick={trySample} className={`min-h-11 self-start rounded-sm text-start ${linkClass} ${focusRing}`}>
+                {s.sample}
+              </button>
+            </LabelCard>
           )}
-          {status === "checking" && (
-            <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 rounded-2xl bg-zinc-100 p-6">
-              <span className="size-8 animate-spin rounded-full border-4 border-zinc-300 border-t-red-600" aria-hidden />
-              <span className="text-sm text-zinc-600">{s.checking}</span>
-            </div>
+          {busy && (
+            <LabelCard>
+              <p className="font-medium">{s.checking}</p>
+              <div aria-hidden className="flex animate-pulse flex-col gap-5">
+                <div className="flex items-center justify-between">
+                  <div className="h-14 w-3/5 -rotate-3 rounded-md bg-line" />
+                  <div className="h-10 w-16 rounded-md bg-line" />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <div className="h-4 rounded bg-line" />
+                  <div className="h-4 w-4/5 rounded bg-line" />
+                </div>
+                {[0, 1, 2].map((row) => (
+                  <div key={row} className="flex items-center gap-3">
+                    <div className="size-7 shrink-0 rounded-full bg-line" />
+                    <div className="h-4 w-1/2 rounded bg-line" />
+                  </div>
+                ))}
+              </div>
+            </LabelCard>
           )}
           {status === "error" && (
-            <div role="alert" className="flex flex-col items-start gap-3 rounded-2xl bg-red-50 p-6 text-sm text-red-800 ring-1 ring-red-200">
-              <p>{error && s[error]}</p>
-              {lastFile && !["notImage", "badType", "tooLarge", "unreadable", "dailyLimit"].includes(error ?? "") && (
-                <button
-                  type="button"
-                  onClick={() => void check(lastFile)}
-                  className="rounded-lg bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300"
-                >
-                  {s.tryAgain}
-                </button>
-              )}
-            </div>
+            <LabelCard>
+              <div role="alert" className="flex flex-col items-start gap-5">
+                <Stamp tone={error === "dailyLimit" ? "warn" : "neutral"}>{error === "dailyLimit" ? s.dailyStamp : s.notChecked}</Stamp>
+                <p className="text-lg">{error && s[error]}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                {!lastFile && error === "networkError" && (
+                  <button type="button" onClick={trySample} className={primaryButton}>
+                    {s.tryAgain}
+                  </button>
+                )}
+                {lastFile && !["notImage", "badType", "tooLarge", "unreadable", "dailyLimit"].includes(error ?? "") && (
+                  <button type="button" onClick={() => void check(lastFile)} className={primaryButton}>
+                    {s.tryAgain}
+                  </button>
+                )}
+              </div>
+            </LabelCard>
           )}
           {status === "done" && result && <ResultCard data={result} s={s} />}
         </section>
@@ -254,9 +303,27 @@ export function ScamChecker() {
   );
 }
 
+function LabelCard({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="animate-[fadein_.3s_ease-out] overflow-hidden rounded-[18px] bg-surface">
+      <div aria-hidden className="label-strip h-1.5" />
+      <div className="flex flex-col gap-6 p-5 sm:p-8">{children}</div>
+    </div>
+  );
+}
+
+function Stamp({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+  return (
+    <h2
+      className={`-rotate-3 rounded-md border-4 border-double px-4 py-2 font-display text-[clamp(24px,4vw,36px)] font-extrabold uppercase leading-[1.1] text-balance ${STAMP_TONE[tone]}`}
+    >
+      {children}
+    </h2>
+  );
+}
+
 function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
   const { analysis, meta, report } = data;
-  const style = VERDICT_STYLE[analysis.verdict];
   const noMessage = analysis.verdict === "no_message";
   // Reporting and sharing a warning only make sense when something looks wrong.
   const isWarning = analysis.verdict === "scam" || analysis.verdict === "suspicious";
@@ -312,73 +379,71 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
   };
 
   return (
-    <article className="flex animate-[fadein_.3s_ease-out] flex-col gap-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-zinc-200">
-      <header className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 ring-1 ${style.tone}`}>
-        <span className="flex items-center gap-2 text-lg font-bold">
-          <span aria-hidden>{style.icon}</span>
-          {s[analysis.verdict]}
-        </span>
+    <LabelCard>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Stamp tone={VERDICT_TONE[analysis.verdict]}>{s[analysis.verdict]}</Stamp>
         {!noMessage && (
-          <span className="text-sm font-medium">
-            {analysis.confidence}% {s.confident}
-          </span>
+          <p className="flex shrink-0 items-baseline gap-2">
+            <span className="text-3xl font-semibold tabular-nums sm:text-4xl">{analysis.confidence}%</span>
+            <span className="text-sm text-ink-2">{s.confident}</span>
+          </p>
         )}
-      </header>
+      </div>
 
-      {analysis.verdict === "likely_safe" && <p className="text-sm font-medium text-zinc-700">{s.stillVerify}</p>}
+      {analysis.verdict === "likely_safe" && <p className="font-semibold">{s.stillVerify}</p>}
 
       {noMessage ? (
-        <p className="text-zinc-800">{s.noMessageHelp}</p>
+        <p className="text-lg text-pretty">{s.noMessageHelp}</p>
       ) : (
-        analysis.summary && <p className="text-zinc-800">{analysis.summary}</p>
+        analysis.summary && <p className="text-lg text-pretty">{analysis.summary}</p>
       )}
 
       {analysis.redFlags.length > 0 && (
         <div>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">{s.redFlags}</h2>
-          <ul className="flex flex-col gap-2">
+          <h3 className="mb-3 font-display text-xl font-semibold">{s.redFlagsFound}</h3>
+          <ol className="flex flex-col gap-4">
             {analysis.redFlags.map((f, i) => (
-              <li key={i} className="rounded-lg bg-zinc-50 p-3 text-sm">
-                <span className="font-semibold text-zinc-900">🚩 {f.flag}</span>
-                {f.evidence && <span className="mt-1 block break-words text-zinc-600">&ldquo;{f.evidence}&rdquo;</span>}
+              <li key={i} className="flex gap-3">
+                <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-danger text-sm font-bold tabular-nums text-surface">
+                  {i + 1}
+                </span>
+                <span className="min-w-0 pt-0.5">
+                  <span className="block font-bold">{f.flag}</span>
+                  {f.evidence && <span className="mt-0.5 block font-mono text-sm wrap-anywhere text-ink-2">&ldquo;{f.evidence}&rdquo;</span>}
+                </span>
               </li>
             ))}
-          </ul>
+          </ol>
         </div>
       )}
 
       {!noMessage && analysis.advice && (
-        <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
-          <span className="font-semibold">{s.whatToDo} </span>
-          {analysis.advice}
-        </p>
+        <div className="border-s-4 border-accent ps-4">
+          <h3 className="font-semibold text-accent">{s.whatToDo}</h3>
+          <p>{analysis.advice}</p>
+        </div>
       )}
       {isWarning && (
         <>
-          <p className="text-sm text-zinc-700">
+          <p>
             <span className="font-semibold">{s.report} </span>
             {report}
           </p>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={shareCard}
-              disabled={sharing}
-              className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300 disabled:opacity-60"
-            >
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={shareCard} disabled={sharing} className={primaryButton}>
               {s.shareCard}
             </button>
             <button
               type="button"
               onClick={copyText}
-              className="rounded-lg px-4 py-2 text-sm font-semibold text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-zinc-300"
+              className={`min-h-11 rounded-lg border border-accent px-5 py-2 font-semibold text-accent hover:bg-surface-2 ${focusRing}`}
             >
               {copied ? s.copied : s.copyText}
             </button>
           </div>
           {actionError && (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-danger">
               {actionError}
             </p>
           )}
@@ -389,21 +454,18 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
               rows={6}
               aria-label={s.copyText}
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-lg border border-zinc-300 p-3 text-sm text-zinc-800"
+              className="w-full rounded-lg border border-line bg-surface p-3 text-sm"
             />
           )}
         </>
       )}
 
-      <p className="text-xs text-zinc-500">{s.disclaimer}</p>
+      <p className="text-sm text-ink-2">{s.disclaimer}</p>
 
-      <footer className="flex flex-wrap gap-x-4 gap-y-1 border-t border-zinc-100 pt-3 font-mono text-xs text-zinc-500">
-        <span>Model: {meta.model}</span>
-        <span>Latency: {(meta.latencyMs / 1000).toFixed(2)}s</span>
-        <span>Via {meta.provider}</span>
-        <span>Language: {analysis.detectedLanguage}</span>
+      <footer className="border-t border-dashed border-line pt-4 font-mono text-xs text-ink-2">
+        {meta.model} · {(meta.latencyMs / 1000).toFixed(2)}s · via Nebius
       </footer>
-    </article>
+    </LabelCard>
   );
 }
 

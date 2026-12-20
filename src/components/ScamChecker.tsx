@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Backdrop, Holly, Present, RedPacket, Ticket } from "@/components/scenes";
+import { Backdrop, Bells, Present, RedPacket, SnowCap, Ticket } from "@/components/scenes";
 import { COUNTRIES, type CountryCode } from "@/lib/countries";
 import { LANGS, type Lang, type Strings } from "@/lib/i18n";
 import { shrinkImage } from "@/lib/image";
@@ -52,7 +52,7 @@ const pageFocusRing = "focus-visible:outline-none focus-visible:ring-4 focus-vis
 
 const selectClass = `min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink disabled:opacity-60 ${pageFocusRing}`;
 
-const primaryButton = `min-h-11 rounded-lg bg-accent px-5 py-2 font-semibold text-surface hover:bg-accent/90 disabled:opacity-60 ${focusRing}`;
+const primaryButton = `candy min-h-11 rounded-lg bg-accent px-5 py-2 font-semibold text-surface hover:bg-accent/90 disabled:opacity-60 ${focusRing}`;
 
 const linkClass = "font-semibold text-accent underline underline-offset-4";
 
@@ -207,7 +207,7 @@ export function ScamChecker() {
     </>
   ) : (
     <>
-      <span className="rounded-lg bg-accent px-6 py-3 text-lg font-semibold text-surface">{s.choose}</span>
+      <span className="candy rounded-lg bg-accent px-6 py-3 text-lg font-semibold text-surface">{s.choose}</span>
       <span className="text-sm text-ink-2 pointer-coarse:hidden">{s.drop}</span>
       <span className="max-w-64 text-pretty text-ink-2">{s.dropHint}</span>
     </>
@@ -216,10 +216,10 @@ export function ScamChecker() {
   return (
     <div
       className={`mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 min-[820px]:gap-10 sm:px-6 ${
-        season === "xmas" ? "pb-40 pt-20 sm:pb-52 sm:pt-24" : "py-8 sm:py-14"
+        season === "xmas" ? `pb-40 sm:pb-52 lg:pt-24 ${started ? "pt-20" : "pt-32"}` : "py-8 sm:py-14"
       }`}
     >
-      <Backdrop season={season} still={status === "done"} />
+      <Backdrop season={season} still={status === "done"} started={started} />
       <header className="flex flex-col gap-3">
         <p className="text-sm font-semibold uppercase tracking-wider text-on-page-accent">{s.season}</p>
         <h1 className="max-w-3xl font-head text-[clamp(30px,5vw,50px)] [font-weight:var(--season-weight)] leading-[1.08] text-balance">{s.title}</h1>
@@ -366,9 +366,12 @@ export function ScamChecker() {
 
 function LabelCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="animate-[fadein_.3s_ease-out] overflow-hidden rounded-[18px] bg-surface text-ink">
-      <div aria-hidden className="label-strip h-1.5" />
-      <div className="flex flex-col gap-6 p-5 sm:p-8">{children}</div>
+    <div className="relative animate-[fadein_.3s_ease-out]">
+      <div className="overflow-hidden rounded-[18px] bg-surface text-ink">
+        <div aria-hidden className="label-strip h-1.5" />
+        <div className="flex flex-col gap-6 p-5 sm:p-8">{children}</div>
+      </div>
+      <SnowCap className="hidden [[data-season=xmas]_&]:block" />
     </div>
   );
 }
@@ -453,7 +456,7 @@ function ResultCard({ data, s, season }: { data: CheckResponse; s: Strings; seas
 
       {analysis.verdict === "likely_safe" && (
         <p className="flex items-center gap-3 font-semibold">
-          {season === "xmas" && <Holly className="w-12 shrink-0" />}
+          {season === "xmas" && analysis.redFlags.length === 0 && <Bells className="w-14 shrink-0" />}
           {s.stillVerify}
         </p>
       )}

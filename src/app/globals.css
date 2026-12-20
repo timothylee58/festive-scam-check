@@ -110,7 +110,7 @@ html {
 }
 
 [data-season="xmas"] .label-strip {
-  height: 10px;
+  height: 14px;
   background: repeating-linear-gradient(
     120deg,
     var(--stripe-1) 0 12px,
@@ -124,18 +124,53 @@ html {
    Only transform changes, which keeps it off the main thread. */
 @utility snow {
   --tile: 420px;
+  --flake: 1;
   position: absolute;
   inset: calc(-1 * var(--tile)) 0 0;
   background-size: var(--tile) var(--tile);
   background-image:
-    radial-gradient(circle at 12% 18%, #fff 0 3px, transparent 4px),
-    radial-gradient(circle at 46% 8%, #fff 0 2px, transparent 3px),
-    radial-gradient(circle at 78% 26%, #fff 0 3.5px, transparent 4.5px),
-    radial-gradient(circle at 30% 52%, #fff 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 90% 62%, #fff 0 2px, transparent 3px),
-    radial-gradient(circle at 60% 78%, #fff 0 3px, transparent 4px),
-    radial-gradient(circle at 8% 88%, #fff 0 2px, transparent 3px);
+    radial-gradient(circle at 12% 18%, #fff calc(3px * var(--flake)), transparent calc(4px * var(--flake))),
+    radial-gradient(circle at 46% 8%, #fff calc(2px * var(--flake)), transparent calc(3px * var(--flake))),
+    radial-gradient(circle at 78% 26%, #fff calc(3.5px * var(--flake)), transparent calc(4.5px * var(--flake))),
+    radial-gradient(circle at 30% 52%, #fff calc(2.5px * var(--flake)), transparent calc(3.5px * var(--flake))),
+    radial-gradient(circle at 90% 62%, #fff calc(2px * var(--flake)), transparent calc(3px * var(--flake))),
+    radial-gradient(circle at 60% 78%, #fff calc(3px * var(--flake)), transparent calc(4px * var(--flake))),
+    radial-gradient(circle at 8% 88%, #fff calc(2px * var(--flake)), transparent calc(3px * var(--flake)));
   animation: snowfall 22s linear infinite;
+}
+
+/* Keeps snowflakes from touching the letters, so the text stays readable as they drift behind it. */
+[data-season="xmas"] :is(h1, .text-on-page-2, .text-on-page-accent) {
+  text-shadow: 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg), 0 0 8px var(--bg), 0 0 8px var(--bg);
+}
+
+[data-season="xmas"] select {
+  text-shadow: none;
+}
+
+/* Candy-cane edge for the main buttons. */
+[data-season="xmas"] .candy {
+  border: 4px solid transparent;
+  background:
+    linear-gradient(var(--accent), var(--accent)) padding-box,
+    repeating-linear-gradient(120deg, var(--stripe-1) 0 8px, #fff 8px 16px) border-box;
+}
+
+/* Crosses the sky in the first quarter, then waits out of sight. With reduced motion it stays parked in view. */
+@keyframes fly {
+  0% { transform: translateX(calc(-22% - var(--sleigh))); }
+  28%, 100% { transform: translateX(100%); }
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(6px) rotate(1deg); }
+}
+
+@keyframes jingle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(14deg); }
+  75% { transform: rotate(-14deg); }
 }
 
 @keyframes snowfall {

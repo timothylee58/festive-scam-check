@@ -17,6 +17,8 @@ function readSeason() {
     ink2: value("--ink-2"),
     accent: value("--accent"),
     surface: value("--surface"),
+    // Only set in seasons whose result card has wrapping-paper stripes.
+    stripes: [value("--stripe-1"), value("--stripe-2")].filter(Boolean),
     stamp: {
       scam: value("--danger"),
       suspicious: value("--warn"),
@@ -114,6 +116,19 @@ function kraft(ctx: CanvasRenderingContext2D, color: string) {
   }
 }
 
+function wrappingPaper(ctx: CanvasRenderingContext2D, colors: string[]) {
+  const height = 28;
+  for (let i = 0, x = -height; x < W; i++, x += 48) {
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath();
+    ctx.moveTo(x, height);
+    ctx.lineTo(x + height, 0);
+    ctx.lineTo(x + height + 30, 0);
+    ctx.lineTo(x + 30, height);
+    ctx.fill();
+  }
+}
+
 export async function renderShareCard(data: CheckResponse, s: Strings, siteUrl: string): Promise<Blob> {
   const { analysis, report } = data;
   const season = readSeason();
@@ -132,6 +147,7 @@ export async function renderShareCard(data: CheckResponse, s: Strings, siteUrl: 
   if (!ctx) throw new Error("Canvas not supported");
   ctx.textBaseline = "top";
   kraft(ctx, season.bg);
+  if (season.stripes.length) wrappingPaper(ctx, season.stripes);
 
   block(ctx, s.eyebrow, 64, { size: 34, font: body, weight: 600, color: season.accent });
   let y = stamp(ctx, verdict, 150, season.stamp[analysis.verdict], display) + 50;

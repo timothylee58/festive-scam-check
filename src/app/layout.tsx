@@ -10,7 +10,7 @@ const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"
 const unbounded = Unbounded({ variable: "--font-unbounded", subsets: ["latin"], weight: "700", preload: false });
 const youngSerif = Young_Serif({ variable: "--font-young-serif", subsets: ["latin"], weight: "400", preload: false });
 
-export const viewport: Viewport = { themeColor: "#efe5d0" };
+export const viewport: Viewport = { themeColor: "#123d2d" };
 
 export const metadata: Metadata = {
   title: "Festive Scam Check",

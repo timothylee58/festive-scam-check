@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Backdrop, RedPacket, Ticket } from "@/components/scenes";
+import { Backdrop, Holly, Present, RedPacket, Ticket } from "@/components/scenes";
 import { COUNTRIES, type CountryCode } from "@/lib/countries";
 import { LANGS, type Lang, type Strings } from "@/lib/i18n";
 import { shrinkImage } from "@/lib/image";
@@ -11,7 +11,7 @@ import { renderShareCard, warningText } from "@/lib/shareCard";
 import type { CheckError, CheckResponse, ErrorCode, Verdict } from "@/lib/types";
 
 type Status = "idle" | "checking" | "done" | "error";
-type ErrorKey = "notImage" | "tooMany" | "dailyLimit" | "tooLarge" | "badType" | "checkFailed" | "networkError" | "unreadable";
+type ErrorKey = "notImage" | "tooMany" | "dailyLimit" | "tooLarge" | "badType" | "checkFailed" | "networkError" | "unreadable" | "noMessageHelp";
 
 // Server errors arrive in English, so the page shows its own translation of each known code.
 const ERROR_KEYS: Record<ErrorCode, ErrorKey> = {
@@ -71,6 +71,7 @@ export function ScamChecker() {
   const [error, setError] = useState<ErrorKey | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLElement>(null);
   const [lastFile, setLastFile] = useState<File | null>(null);
   // Only the newest check may update the page, so a slow older request can't overwrite a newer answer.
   const latestRequest = useRef(0);
@@ -86,6 +87,27 @@ export function ScamChecker() {
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-Hans" : lang;
   }, [lang]);
+
+  // A file dropped beside the upload box would otherwise open in place of this page.
+  useEffect(() => {
+    const ignore = (e: DragEvent) => e.preventDefault();
+    window.addEventListener("dragover", ignore);
+    window.addEventListener("drop", ignore);
+    return () => {
+      window.removeEventListener("dragover", ignore);
+      window.removeEventListener("drop", ignore);
+    };
+  }, []);
+
+  useEffect(() => {
+    const section = resultRef.current;
+    if (!section || (status !== "done" && status !== "error")) return;
+    // On a small phone the page can still be scrolled to the sample button, with the verdict out of sight.
+    const verdict = section.querySelector("h2")?.getBoundingClientRect();
+    if (verdict && (verdict.top < 0 || verdict.bottom > window.innerHeight)) section.scrollIntoView();
+    // The button that started the check is disabled or gone by now, so move keyboard users on to the answer.
+    if (document.activeElement === document.body) section.focus({ preventScroll: true });
+  }, [status]);
 
   const check = useCallback(
     async (file: File, opts: { lang: Lang; country: CountryCode } = { lang, country }) => {
@@ -109,6 +131,7 @@ export function ScamChecker() {
         const image = await shrinkImage(file).catch(() => {
           throw new CheckFailure("unreadable");
         });
+        if (!image) throw new CheckFailure("noMessageHelp");
         const body = new FormData();
         body.append("image", image);
         body.append("country", opts.country);
@@ -191,8 +214,12 @@ export function ScamChecker() {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 min-[820px]:gap-10 sm:px-6 sm:py-14">
-      <Backdrop season={season} />
+    <div
+      className={`mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 min-[820px]:gap-10 sm:px-6 ${
+        season === "xmas" ? "pb-40 pt-20 sm:pb-52 sm:pt-24" : "py-8 sm:py-14"
+      }`}
+    >
+      <Backdrop season={season} still={status === "done"} />
       <header className="flex flex-col gap-3">
         <p className="text-sm font-semibold uppercase tracking-wider text-on-page-accent">{s.season}</p>
         <h1 className="max-w-3xl font-head text-[clamp(30px,5vw,50px)] [font-weight:var(--season-weight)] leading-[1.08] text-balance">{s.title}</h1>
@@ -244,15 +271,13 @@ export function ScamChecker() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             disabled={busy}
-            className={`w-full transition-colors disabled:cursor-wait ${pageFocusRing} ${
-              season === "xmas"
-                ? `flex items-center rounded-2xl border-2 border-dashed text-ink ${uploadLayout} ${
-                    dragging ? "border-accent bg-surface-2" : "border-ink-2/50 bg-surface hover:border-accent"
-                  }`
-                : `block rounded-md ${dragging ? "ring-4 ring-focus" : ""}`
-            }`}
+            className={`block w-full rounded-lg disabled:cursor-wait ${pageFocusRing} ${dragging ? "ring-4 ring-focus" : ""}`}
           >
-            {season === "xmas" && uploadContent}
+            {season === "xmas" && (
+              <Present compact={started} inner={uploadLayout}>
+                {uploadContent}
+              </Present>
+            )}
             {season === "newyear" && (
               <Ticket lang={lang} compact={started} inner={uploadLayout}>
                 {uploadContent}
@@ -280,7 +305,7 @@ export function ScamChecker() {
           {!started && <p className="text-sm text-on-page-2">{s.privacy}</p>}
         </section>
 
-        <section aria-live="polite" aria-busy={busy} className="min-w-0">
+        <section ref={resultRef} tabIndex={-1} aria-live="polite" aria-busy={busy} className={`min-w-0 scroll-mt-4 rounded-[18px] ${pageFocusRing}`}>
           {status === "idle" && (
             <LabelCard>
               <p className="text-ink-2">{s.empty}</p>
@@ -313,7 +338,9 @@ export function ScamChecker() {
           {status === "error" && (
             <LabelCard>
               <div role="alert" className="flex flex-col items-start gap-5">
-                <Stamp tone={error === "dailyLimit" ? "warn" : "neutral"}>{error === "dailyLimit" ? s.dailyStamp : s.notChecked}</Stamp>
+                <Stamp tone={error === "dailyLimit" ? "warn" : "neutral"}>
+                  {error === "dailyLimit" ? s.dailyStamp : error === "noMessageHelp" ? s.no_message : s.notChecked}
+                </Stamp>
                 <p className="text-lg">{error && s[error]}</p>
               </div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -322,7 +349,7 @@ export function ScamChecker() {
                     {s.tryAgain}
                   </button>
                 )}
-                {lastFile && !["notImage", "badType", "tooLarge", "unreadable", "dailyLimit"].includes(error ?? "") && (
+                {lastFile && !["notImage", "badType", "tooLarge", "unreadable", "noMessageHelp", "dailyLimit"].includes(error ?? "") && (
                   <button type="button" onClick={() => void check(lastFile)} className={primaryButton}>
                     {s.tryAgain}
                   </button>
@@ -330,7 +357,7 @@ export function ScamChecker() {
               </div>
             </LabelCard>
           )}
-          {status === "done" && result && <ResultCard data={result} s={s} />}
+          {status === "done" && result && <ResultCard data={result} s={s} season={season} />}
         </section>
       </div>
     </div>
@@ -356,7 +383,7 @@ function Stamp({ tone, children }: { tone: Tone; children: React.ReactNode }) {
   );
 }
 
-function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
+function ResultCard({ data, s, season }: { data: CheckResponse; s: Strings; season: Season }) {
   const { analysis, meta, report } = data;
   const noMessage = analysis.verdict === "no_message";
   // Reporting and sharing a warning only make sense when something looks wrong.
@@ -424,7 +451,12 @@ function ResultCard({ data, s }: { data: CheckResponse; s: Strings }) {
         )}
       </div>
 
-      {analysis.verdict === "likely_safe" && <p className="font-semibold">{s.stillVerify}</p>}
+      {analysis.verdict === "likely_safe" && (
+        <p className="flex items-center gap-3 font-semibold">
+          {season === "xmas" && <Holly className="w-12 shrink-0" />}
+          {s.stillVerify}
+        </p>
+      )}
 
       {noMessage ? (
         <p className="text-lg text-pretty">{s.noMessageHelp}</p>

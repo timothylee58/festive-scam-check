@@ -1,15 +1,66 @@
 @import "tailwindcss";
 
-/* One block per season, picked by data-season on <html>. A new season only needs new values here. */
+/* One block per season, picked by data-season on <html> (see src/lib/seasons.ts).
+   on-bg colours are for text straight on the page; ink colours are for text on cards. */
 [data-season="xmas"] {
   --bg: #efe5d0;
   --bg-texture: repeating-linear-gradient(135deg, rgba(120, 88, 40, 0.05) 0 2px, transparent 2px 9px);
+  --on-bg: #1f1a14;
+  --on-bg-2: #5b5145;
+  --on-bg-accent: #1f4d3a;
   --surface: #fffaf0;
   --surface-2: #f6edda;
   --ink: #1f1a14;
   --ink-2: #5b5145;
   --line: #d8c9a8;
   --accent: #1f4d3a;
+  --pop: #1f4d3a;
+  --focus: rgb(31 77 58 / 0.4);
+  --card-bg: #efe5d0;
+  --font-season: var(--font-fraunces);
+  --season-weight: 800;
+}
+
+[data-season="newyear"] {
+  --bg: #0b1437;
+  --bg-texture: none;
+  --on-bg: #f5f7ff;
+  --on-bg-2: #bac4e6;
+  --on-bg-accent: #ffd23f;
+  --surface: #ffffff;
+  --surface-2: #eef1fb;
+  --ink: #0b1437;
+  --ink-2: #4f587d;
+  --line: #cdd4ea;
+  --accent: #0b1437;
+  --pop: #ffd23f;
+  --focus: #ffd23f;
+  --card-bg: #fff3c4;
+  --font-season: var(--font-unbounded);
+  --season-weight: 700;
+}
+
+[data-season="cny"] {
+  --bg: #a30f17;
+  --bg-texture: none;
+  --on-bg: #fff3d9;
+  --on-bg-2: #ffdcc4;
+  --on-bg-accent: #f7c34b;
+  --surface: #fffaf0;
+  --surface-2: #fbeedd;
+  --ink: #3a1212;
+  --ink-2: #74504a;
+  --line: #ecc9a0;
+  --accent: #a30f17;
+  --pop: #f0b429;
+  --focus: #f0b429;
+  --card-bg: #fff0dc;
+  --font-season: var(--font-young-serif);
+  --season-weight: 400;
+}
+
+/* Verdict colours are the same all year, so red always means scam. */
+:root {
   --danger: #b3261e;
   --warn: #a35a00;
   --ok: #2f6b45;
@@ -17,6 +68,11 @@
 }
 
 @theme inline {
+  --color-page: var(--bg);
+  --color-on-page-2: var(--on-bg-2);
+  --color-on-page-accent: var(--on-bg-accent);
+  --color-pop: var(--pop);
+  --color-focus: var(--focus);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-ink: var(--ink);
@@ -28,13 +84,19 @@
   --color-ok: var(--ok);
   --color-neutral: var(--neutral);
   --font-sans: var(--font-inter), "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-head: var(--font-season), "Songti SC", "Noto Serif SC", "SimSun", serif;
   --font-display: var(--font-fraunces), "Songti SC", "Noto Serif SC", "SimSun", serif;
   --font-mono: var(--font-plex-mono), "PingFang SC", "Noto Sans SC", "Microsoft YaHei", monospace;
 }
 
 body {
   background: var(--bg-texture) var(--bg);
-  color: var(--ink);
+  color: var(--on-bg);
+}
+
+/* Hidden only until React swaps in the season's words, so the default season never flashes up. */
+[data-season-swap] body {
+  visibility: hidden;
 }
 
 /* The torn edge of a parcel label, along the top of the result card. */
@@ -45,6 +107,12 @@ body {
 @keyframes fadein {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
+}
+
+@keyframes bloom {
+  0% { opacity: 0.35; transform: scale(0.82); }
+  25%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0.35; transform: scale(1.03); }
 }
 
 @media (prefers-reduced-motion: reduce) {

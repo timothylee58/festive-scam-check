@@ -31,7 +31,7 @@ const HEADLINES: Record<Exclude<Season, "xmas">, Record<Lang, Headline>> = {
       eyebrow: "🎆 Cek Penipuan Tahun Baru",
       title: "“Poin Anda hangus tengah malam ini”? Cek dulu sebelum klik.",
       intro:
-        "Pesan poin, refund, dan hadiah akhir tahun mudah dipalsukan. Unggah tangkapan layar, lalu AI memberi tahu apakah ini penipuan, dan alasannya.",
+        "Pesan tentang poin, refund, dan hadiah akhir tahun mudah dipalsukan. Unggah tangkapan layar, lalu AI memberi tahu apakah ini penipuan, dan alasannya.",
     },
   },
   cny: {

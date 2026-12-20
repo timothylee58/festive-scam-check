@@ -94,6 +94,11 @@ body {
   color: var(--on-bg);
 }
 
+/* The page scrolls to the verdict itself. The browser's own adjustment, made when the cards change height, would undo that. */
+html {
+  overflow-anchor: none;
+}
+
 /* Hidden only until React swaps in the season's words, so the default season never flashes up. */
 [data-season-swap] body {
   visibility: hidden;

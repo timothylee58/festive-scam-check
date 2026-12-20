@@ -99,11 +99,14 @@ export function ScamChecker() {
     };
   }, []);
 
-  // The button that started the check is disabled or gone by now, so move keyboard users on to the answer.
   useEffect(() => {
-    if ((status === "done" || status === "error") && document.activeElement === document.body) {
-      resultRef.current?.focus({ preventScroll: true });
-    }
+    const section = resultRef.current;
+    if (!section || (status !== "done" && status !== "error")) return;
+    // On a small phone the page can still be scrolled to the sample button, with the verdict out of sight.
+    const verdict = section.querySelector("h2")?.getBoundingClientRect();
+    if (verdict && (verdict.top < 0 || verdict.bottom > window.innerHeight)) section.scrollIntoView();
+    // The button that started the check is disabled or gone by now, so move keyboard users on to the answer.
+    if (document.activeElement === document.body) section.focus({ preventScroll: true });
   }, [status]);
 
   const check = useCallback(
@@ -302,7 +305,7 @@ export function ScamChecker() {
           {!started && <p className="text-sm text-on-page-2">{s.privacy}</p>}
         </section>
 
-        <section ref={resultRef} tabIndex={-1} aria-live="polite" aria-busy={busy} className="min-w-0 outline-none">
+        <section ref={resultRef} tabIndex={-1} aria-live="polite" aria-busy={busy} className={`min-w-0 scroll-mt-4 rounded-[18px] ${pageFocusRing}`}>
           {status === "idle" && (
             <LabelCard>
               <p className="text-ink-2">{s.empty}</p>

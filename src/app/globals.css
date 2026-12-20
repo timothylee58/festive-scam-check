@@ -156,6 +156,10 @@ html {
     repeating-linear-gradient(120deg, var(--stripe-1) 0 8px, #fff 8px 16px) border-box;
 }
 
+[data-season="xmas"] .candy:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
 /* Crosses the sky in the first quarter, then waits out of sight. With reduced motion it stays parked in view. */
 @keyframes fly {
   0% { transform: translateX(calc(-22% - var(--sleigh))); }

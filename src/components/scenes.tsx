@@ -235,7 +235,7 @@ function WinterNight({ still, started }: { still: boolean; started: boolean }) {
       >
         <div className={`absolute inset-0 animate-[fly_32s_linear_1s_infinite_both] [--sleigh:220px] lg:[--sleigh:460px] ${pause}`}>
           <div className={`absolute left-[22%] top-0 animate-[bob_2.4s_ease-in-out_infinite] lg:top-3 ${pause}`}>
-            <Sleigh className="w-52 max-w-none lg:w-[440px]" />
+            <Sleigh className="w-52 max-w-none lg:w-[min(440px,34vw)]" />
           </div>
         </div>
       </div>

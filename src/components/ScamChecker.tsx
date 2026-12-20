@@ -456,7 +456,7 @@ function ResultCard({ data, s, season }: { data: CheckResponse; s: Strings; seas
 
       {analysis.verdict === "likely_safe" && (
         <p className="flex items-center gap-3 font-semibold">
-          {season === "xmas" && <Bells className="w-14 shrink-0" />}
+          {season === "xmas" && analysis.redFlags.length === 0 && <Bells className="w-14 shrink-0" />}
           {s.stillVerify}
         </p>
       )}
